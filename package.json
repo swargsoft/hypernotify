@@ -1,0 +1,41 @@
+{
+  "name": "hypernotification",
+  "version": "0.1.0",
+  "description": "Peer-to-peer notifications over Hyperswarm, Corestore and Hypercore",
+  "license": "MIT",
+  "author": "",
+  "type": "commonjs",
+  "main": "index.js",
+  "exports": {
+    ".": {
+      "require": "./index.js",
+      "bare": "./index.js",
+      "node": "./index.js",
+      "default": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "src",
+    "examples",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "brittle-node test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "b4a": "^1.9.1",
+    "bare-events": "^2.10.3",
+    "corestore": "^7.16.1",
+    "hypercore": "^11.43.2",
+    "hyperswarm": "^4.17.2"
+  },
+  "devDependencies": {
+    "brittle": "^4.6.1",
+    "hyperdht": "^6.37.0"
+  }
+}

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hypernotification Electron example</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 1.5rem; line-height: 1.4; }
+      section { margin-bottom: 1.5rem; padding: 1rem; border: 1px solid #ccc; border-radius: 8px; }
+      label { display: block; margin-top: 0.5rem; }
+      input, textarea, select, button { font: inherit; padding: 0.35rem; }
+      input, textarea, select { width: 100%; box-sizing: border-box; }
+      textarea { min-height: 3.5rem; }
+      .row { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.75rem; }
+      .notification { border-top: 1px solid #ddd; padding: 0.75rem 0; }
+      .meta { color: #555; font-size: 0.85rem; }
+      .unread { font-weight: 700; }
+      #status { white-space: pre-wrap; color: #333; }
+      .hidden { display: none; }
+    </style>
+  </head>
+  <body>
+    <h1>Hypernotification</h1>
+
+    <section>
+      <h2>Connect</h2>
+      <label>Role / sender key (leave blank to be the sender)
+        <input id="key" placeholder="64-character sender key for a receiver">
+      </label>
+      <label>Receiver types (comma separated; leave blank for all)
+        <input id="types" placeholder="build.finished, chat">
+      </label>
+      <div class="row">
+        <button id="init-btn">Start</button>
+        <span id="role-label"></span>
+      </div>
+      <p class="meta">Sender key: <code id="key-label">not started</code></p>
+      <p id="status"></p>
+    </section>
+
+    <section id="sender-panel" class="hidden">
+      <h2>Send notification</h2>
+      <label>Type <input id="send-type" value="message"></label>
+      <label>Title <input id="send-title" placeholder="Build finished"></label>
+      <label>Body <textarea id="send-body"></textarea></label>
+      <label>Data (JSON object) <textarea id="send-data">{}</textarea></label>
+      <label>Priority
+        <select id="send-priority">
+          <option>normal</option>
+          <option>low</option>
+          <option>high</option>
+        </select>
+      </label>
+      <div class="row"><button id="send-btn">Send</button></div>
+    </section>
+
+    <section id="receiver-panel" class="hidden">
+      <h2>Inbox</h2>
+      <div class="row">
+        <span>Unread: <span id="unread-count" class="unread">0</span></span>
+        <button id="refresh-btn">Refresh</button>
+      </div>
+      <div id="notifications"></div>
+    </section>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
