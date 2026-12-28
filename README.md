@@ -13,6 +13,8 @@ on notifications appended while they were offline.
 - Receiver type filters (`types`)
 - Local delivery ledger/cursor and separate local read state
 - `markAsRead(id)`, `unreadCount()`, `list({ type, limit })`
+- Separate background desktop helper under `helper/` with its own storage, Linux and native
+  Windows adapters, and platform selection by OS (macOS adapter planned)
 - Terminal examples and an Electron desktop-popup example
 
 ## Important: catch-up availability
@@ -466,6 +468,182 @@ See [`examples/electron/README.md`](examples/electron/README.md). It follows the
 preload bridge ↔ renderer. When the worker forwards a notification, Electron main shows a
 desktop popup using Electron's `Notification` API and updates the in-app inbox.
 
+### Background helper (desktop popups while the app is closed)
+
+The background helper is a separate receiver process with its **own storage**. It never opens the
+app's receiver storage, and the app never opens the helper's storage. A separate platform adapter
+is selected automatically from the OS: Linux (`systemd --user` + `notify-send`) or native Windows
+(`HKCU` Run startup + WinRT toast via built-in Windows PowerShell 5.1). The macOS adapter is
+planned (M10b, not implemented yet).
+
+> Important: this repository's development did not install the helper on your machine, did not
+> open real popups, and did not change any startup settings. Only run `install` if you approve
+> installing the per-user login startup entry and starting the helper immediately.
+
+#### Service commands (same on Linux and Windows)
+
+```sh
+node helper/cli.js install --key <64-char-sender-key> [--types type1,type2] [--app-storage <path>]
+node helper/cli.js stop
+node helper/cli.js status
+node helper/cli.js uninstall [--purge]
+```
+
+- `install` requires a 64-character sender key. `--types` takes a comma-separated list; omit it
+  to receive all types. `--app-storage` optionally guards against overlapping app/helper storage.
+- `install` validates the key/types/config and storage separation **before writing any file or
+  changing startup**. Equal, nested, or reverse-nested helper/app storage is rejected with
+  `HELPER_STORAGE_CONFLICT`.
+- `stop` stops the running helper without deleting config, startup registration, or storage.
+  `status` reports `active`, `inactive`, or `not-installed` and shows a shortened key summary and
+  paths, never the full key. `uninstall` removes startup registration and config; receiver storage
+  is preserved unless you pass `--purge`.
+- Config files are written with mode `0600` on POSIX and restrictive per-user permissions on
+  Windows (best effort). `HYPERNOTIFICATION_HELPER_HOME` overrides path resolution for isolated
+  tests.
+
+#### Linux behavior
+
+- Paths by default:
+  - config: `$XDG_CONFIG_HOME/hypernotification-helper/config.json`
+    (default `~/.config/hypernotification-helper/config.json`)
+  - helper storage: `$XDG_DATA_HOME/hypernotification-helper/receiver`
+    (default `~/.local/share/hypernotification-helper/receiver`)
+  - service unit: `$XDG_CONFIG_HOME/systemd/user/hypernotification-helper.service`
+    (default `~/.config/systemd/user/hypernotification-helper.service`)
+- The generated unit uses an absolute Node executable, the absolute `helper/daemon.js` path,
+  quoted `ExecStart` arguments (so paths with spaces work), and `WantedBy=default.target`. It runs
+  `systemctl --user daemon-reload`, enables the unit, then starts it (`restart` on reinstall).
+- Popups use `notify-send` with argument arrays (no shell); urgency maps `low → low`,
+  `normal → normal`, `high → critical`.
+- **Login and WSL caveat:** `WantedBy=default.target` starts the service when the
+  `systemd --user` manager starts at Linux login. On WSL2, WSL must already be running, and the
+  user systemd session must be available; starting WSL automatically at Windows login and
+  enabling linger or other system-level startup settings are separate Windows/system changes not
+  performed by this package. Use `node helper/cli.js uninstall` to remove the service/config.
+
+#### Native Windows behavior (no WSL required)
+
+The helper runs as a native Windows Node process. It does not use WSL, `systemd`, or
+`notify-send`, and its per-user startup entry does not require administrator elevation.
+
+- Paths by default:
+  - config: `%APPDATA%\hypernotification-helper\config.json`
+  - helper storage: `%LOCALAPPDATA%\hypernotification-helper\receiver`
+  - PID file: `%LOCALAPPDATA%\hypernotification-helper\helper.pid`
+  - login startup: `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value
+    `HypernotificationHelper`
+- **Popups:** native Windows WinRT toast via
+  `Windows.UI.Notifications.ToastNotificationManager` / `ToastNotification` with `ToastGeneric`
+  XML, invoked from built-in Windows PowerShell 5.1 (`powershell.exe`) without a shell. It uses
+  the built-in Windows PowerShell AppUserModelID
+  `{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe` and does **not**
+  create any shortcut. Notification title/body are passed through environment variables, not
+  interpolated into command arguments, and inserted as XML text nodes so quotes, `<`, `&`,
+  Unicode, and newlines are safe. Title/body fallback matches Linux behavior. Popups display as
+  **"Windows PowerShell"**; a custom app name and icon is future work.
+- **Logging:** the Windows notifier logs its Setting (PowerShell command, AppUserModelID, script
+  path) and captures PowerShell stderr/failures. The PowerShell script writes errors to stderr
+  and exits non-zero; failures are reported as `NOTIFY_FAILED`, logged, and do not stop the
+  daemon. The legacy WinForms `NotifyIcon.ShowBalloonTip` path and a custom shortcut/AUMID toast
+  both ran without error but showed no popup in real-Windows tests, so they were replaced by the
+  built-in PowerShell AppUserModelID toast method.
+- **Login startup:** per-user `HKCU\...\Run` value containing the quoted absolute `node`,
+  `helper/daemon.js`, and config paths. Windows documents a 260-character command-line limit for
+  this value; `install` fails with `STARTUP_COMMAND_TOO_LONG` instead of writing an overlong
+  entry. `install` also starts the daemon immediately in a detached, hidden process and records
+  its PID. Reinstall stops the old PID, updates config/startup, and starts a new daemon. `stop`
+  uses `taskkill.exe /PID <pid> /T /F` and removes the PID file; `uninstall` also deletes the
+  `Run` value and config.
+- **Not fully tested on Windows yet:** the Windows adapter is implemented and covered by fake
+  `reg.exe`/`taskkill.exe`/`powershell.exe` tests on this Linux host. A manual standalone toast
+  using the built-in Windows PowerShell AppUserModelID was confirmed to display on a real Windows
+  laptop, but the full helper `install` → popup → login-startup flow has **not been verified on a
+  real Windows machine** yet until you run the steps below.
+
+PowerShell steps for a real Windows machine (these change your user startup entry only when you
+run `install`; the clone command pulls the pushed `main` branch, so push these changes first or
+point `cd` at your local copy):
+
+```powershell
+# Clone the pushed repo (adjust branch/folder if testing a local copy instead)
+cd $HOME\Desktop
+git clone --branch main https://github.com/swargsoft/hypernotify.git hypernotification
+cd hypernotification
+
+# Install Node dependencies (this does not install the helper or change startup)
+npm ci
+
+# Run the full test suite (uses fake OS runners; no real popups or startup writes)
+npm test
+
+# In a SECOND PowerShell window in this same repo folder, start a sender, copy the
+# 64-character "Sender key:" it prints, and leave it running:
+# node examples/sender.js
+
+# Back in the first PowerShell window, paste the sender key and check/install the helper
+$senderKey = '<64-char-sender-key-from-sender>'
+node helper/cli.js status
+node helper/cli.js install --key $senderKey --types message
+node helper/cli.js status
+
+# In the sender window, type a message and press Enter; confirm a Windows toast appears
+# (it is shown as "Windows PowerShell").
+# Check the per-user Run entry (read-only):
+Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'HypernotificationHelper'
+
+# For login-startup verification: sign out and back in, then send another message.
+
+# Optional: stop without removing login startup/config/storage
+node helper/cli.js stop
+
+# Remove startup entry and config (no shortcut was created); receiver storage is kept unless
+# --purge is added
+node helper/cli.js uninstall
+# node helper/cli.js uninstall --purge
+
+node helper/cli.js status
+```
+
+#### Manual run without startup registration
+
+You can also run the daemon directly with a config file (Linux paths shown; on Windows use
+absolute drive paths, e.g. `C:\Users\you\AppData\Local\hypernotification-helper\receiver`).
+Helper `storage` and optional `appStorage` must not be equal or nested in either direction:
+
+```json
+{
+  "v": 1,
+  "key": "<64-character-sender-key>",
+  "types": ["message"],
+  "storage": "/home/you/.local/share/hypernotification-helper/receiver",
+  "appStorage": "/home/you/hypernotification-data/app-receiver"
+}
+```
+
+```sh
+node helper/daemon.js --config /absolute/path/to/helper-config.json
+```
+
+Close any app receiver, send a notification, and confirm the popup appears. On Windows this
+terminal shows the logged notifier Setting (PowerShell command, AppUserModelID, script path) and
+any PowerShell errors. Restarting the helper with the same config and storage does not replay old
+popups; sends made while it was stopped catch up when it reconnects (the sender or a peer holding
+a copy must be online). Stop with `Ctrl+C` or `SIGTERM` (PowerShell: `Ctrl+C`). The helper uses
+the default public Hyperswarm DHT; tests inject a local testnet DHT. Popup failures and malformed
+blocks are logged and do not stop the receiver loop.
+
+#### Tested vs. not tested (as of M10a)
+
+| OS | Automated tests on this Linux host | CI on native OS | Real desktop popup | Real login startup install/verify |
+| --- | --- | --- | --- | --- |
+| Linux | Passed (local testnet + fake `notify-send`/`systemctl`) | Not added yet (M10c) | Not verified by this work | Not verified by this work |
+| Windows (native) | Fake adapter tests passed on Linux host | Not added yet (M10c) | Standalone built-in PowerShell AUMID toast confirmed on real Windows; full helper popup flow **not yet verified** | **Not tested on Windows** |
+| macOS | Not implemented yet (M10b) | Not added yet (M10c) | Not implemented | Not implemented |
+
+Do not treat fake tests on this Linux host as proof that the full Windows helper popup or Windows
+login startup flows work. Run the PowerShell steps on Windows to verify them.
+
 ## Security and limitations
 
 - Notifications are stored as **plaintext** blocks in the Hypercore. Anyone with the public key
@@ -481,6 +659,12 @@ desktop popup using Electron's `Notification` API and updates the in-app inbox.
   private/test networks.
 - `time` comes from the sender's clock and is informational; block index defines order.
 - Catch-up is unavailable while the sender and every peer with the missing blocks are offline.
+- The background helper has its own storage and delivery ledger. It does not share storage, IPC,
+  or read state with the app, so both may receive the same notification independently. Startup
+  registration is only installed when you explicitly run `node helper/cli.js install`; this work
+  did not enable it or change startup settings. The full Windows helper popup and login-startup
+  flow is not yet verified on a real Windows machine (the standalone built-in PowerShell AUMID
+  toast method was confirmed there). Mobile blind-push support is not included yet.
 
 ## Tests
 

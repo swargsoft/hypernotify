@@ -1,8 +1,24 @@
 # hypernotification — Plan (built 0.1.0)
 
-Status: **implemented locally, awaiting review**. Version remains **0.1.0**; not published.
-All milestones M1–M8 are complete and the full Brittle suite passes (32/32 tests, 387/387
-asserts) against the local loopback HyperDHT testnet.
+Status: **core 0.1.0 implemented; M9–M10 Linux helper complete; M10a platform adapter +
+native Windows helper implemented with the confirmed WinRT toast method using built-in Windows
+PowerShell's AppUserModelID (no shortcut); manual standalone toast test succeeded on real
+Windows, while full helper end-to-end popup and login startup still await real-Windows
+verification; M10b–M10c awaiting user approval**. Version remains **0.1.0**; not published and
+not bumped.
+All core milestones M1–M8 and extension milestones M9–M10 are complete for Linux. M10a adds the
+platform adapter abstraction and native Windows adapter; the full Brittle suite passes (75/75
+tests, 879/879 asserts) on the Linux host against the local loopback HyperDHT testnet plus
+isolated Linux and fake Windows command-runner tests. A manual real-Windows test of the earlier
+WinForms `NotifyIcon.ShowBalloonTip` popup and a custom shortcut/AUMID WinRT toast both ran
+without error and showed no popup, so both were rejected. A manual standalone WinRT toast using
+the built-in Windows PowerShell AppUserModelID `{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe`
+displayed on the user's real Windows laptop; that method is now implemented in the helper with no
+shortcut creation. Real helper end-to-end popup display and real Windows login startup remain
+**not tested on Windows** yet. M10b (macOS helper) and M10c (cross-platform GitHub Actions plus
+README test-status separation) remain **proposed and not implemented**; M11 optional mobile
+blind-push stays in the plan for later and is deferred until after M10a–M10c are approved and
+complete. Work proceeds one milestone at a time after approval and stops for review after each.
 
 Target initial version: **0.1.0**. The version will not be bumped or published without approval.
 
@@ -10,6 +26,17 @@ Revision notes: CommonJS only; richer v1 notification format (`type`, `title`, `
 `priority`, package-added `id` and `time`); receiver type filters; local delivery ledger, local read
 state, and read APIs; Electron desktop-popup example; explicit catch-up availability requirement.
 The earlier title/body-only draft format is discarded and is **not** a supported v1 shape.
+
+Extension revision (delivery while the app is closed): add an independent background helper for
+the operating system that runs its own `Hypernotification` receiver in its own storage, keeps
+running after the app quits, starts at login, shows native OS popups, and has
+install/stop/status/uninstall commands. M9–M10 implement Linux (`systemd --user`,
+`notify-send`); M10a adds automatic adapter selection and a **native Windows** adapter (no WSL
+required; WSL2 is only the user's terminal). The **macOS** adapter (M10b) and GitHub Actions
+coverage for all three (M10c) remain planned. The app and helper must never open the same storage
+together. Optional blind-push support for mobile (M11) remains a separate helper module and
+guide using `blind-peering`, `blind-peer`, `blind-push`, and a dry-run `blind-push-gateway` on a
+local testnet; no mobile credentials are stored in this repo.
 
 ## 1. Goal and non-goals
 
@@ -42,7 +69,31 @@ Storage is local and persistent for both sender and receiver, so restarting the 
 same key and history, and restarting a receiver keeps downloaded blocks, delivery progress, and
 read state.
 
-### Non-goals (for 0.1.0)
+Extension goal (delivery while the app is closed):
+
+- Provide a separate background helper for **Linux, Windows, and macOS** so a receiver keeps
+  listening and shows native desktop popups after the app quits. Windows must run natively
+  (popups and login startup without WSL); WSL2 is only the user's terminal, not a Windows
+  dependency.
+- The helper is a separate process with its **own receiver storage**; it never opens the app's
+  storage, and the app never opens the helper's storage.
+- Helper commands are the same on every OS: install, stop, status, uninstall. Installation
+  registers a per-user native login startup: Linux `systemd --user` (`WantedBy=default.target`),
+  Windows native per-user login startup (no WSL), and macOS LaunchAgent (`RunAtLoad`). It is
+  never run on the user's machine or CI without explicit permission.
+- Use one adapter per OS under `helper/platform/`, selected automatically from
+  `process.platform`. `src/` and the core `Hypernotification` API remain unchanged.
+- Add GitHub Actions tests for all three OSes (Ubuntu, Windows, macOS) using native runners and
+  fake OS command/notifier injection so tests never open real popups or change startup settings.
+- README must clearly separate what has been tested (automated CI, manual real-OS verification)
+  from what has not been tested for each OS/flow.
+- Optional mobile delivery (M11) stays in the plan for later and uses the blind-push stack
+  (sender asks a blind peer to keep the core and forward a blind-push proof through a push
+  gateway; receiver verifies/fetches through Hypercore). It must be testable on a local HyperDHT
+  testnet with the gateway in `--dry-run` mode and must never require credentials in the
+  repository.
+
+### Non-goals (for 0.1.0 and this extension)
 
 - No central server, account system, or package-hosted signaling service. Hyperswarm uses the
   public DHT bootstrap network by default for peer discovery.
@@ -63,7 +114,30 @@ read state.
 - No exactly-once guarantee across an abrupt process crash. Normal close/restart is duplicate-free;
   a crash between emitting a notification and saving its delivery record may replay that one
   notification on the next start (at-least-once across crashes). README will document this.
-- No global package installs and no system-setting changes.
+- No global package installs and no system-setting or startup changes made by this work itself.
+  The helper installer commands are built and tested with fake OS runners, but running an
+  installer on the user's real machine (including enabling Linux systemd login startup, Windows
+  login startup, or a macOS LaunchAgent) requires the user's explicit permission.
+- No tray app, menu bar app, packaged `.exe`/`.app` installer, code signing/notarization, admin
+  elevation, Windows service, or WSL autostart task. M9–M10 Linux behavior is extended by the
+  M10a native Windows adapter; Windows uses native Windows popups and login startup without WSL.
+  macOS M10b must use native macOS notifications and login startup; confirm exact macOS
+  mechanisms during M10b from available platform docs/tools; if an API/command cannot be
+  confirmed, stop and ask instead of guessing.
+- The helper does not share storage, IPC, or a receiver ledger with the app. Both may receive
+  the same notification independently; de-duplicating popups against an open app is not part of
+  this extension.
+- No app-specific UI or business logic in `src/`. The helper is generic and lives under
+  `helper/`; platform adapters stay under `helper/platform/`; mobile push support is optional
+  and lives outside the core API. No OS-specific code is added to `src/` or the core entry.
+- No hosted push service, bundled Firebase/APNs credentials, or real mobile device test in this
+  repository. Mobile testing uses the local testnet and gateway dry-run mode; a real Firebase /
+  APNs setup guide is documentation only. M11 is deferred until after cross-platform helper work.
+- No automatic core API changes for the helper; if optional blind-push needs a small public hook,
+  it is added as a non-breaking feature and documented before implementation.
+- No GitHub-hosted startup/popup side effects: CI and tests use temporary homes, injected fake
+  OS command runners, and fake notifiers. They must not install startup entries, invoke real
+  notification tools, or write outside temp directories.
 
 ## 2. Public API
 
@@ -347,6 +421,195 @@ main()
 Two-process terminal examples will live in `examples/sender.js` and `examples/receiver.js`; the
 Electron desktop-popup example will live under `examples/electron/`.
 
+## 2A. Background helper and optional mobile push (outside the core API)
+
+The core `require('hypernotification')` API above is unchanged. OS-specific and mobile-specific
+code lives in `helper/` (not in `src/`), uses the public core API, and is not required by apps
+that only want in-process notifications.
+
+### Background helper commands (M9–M10 Linux + M10a Windows; macOS in M10b)
+
+```sh
+# Install: creates helper config + storage, installs and starts the native per-user login startup
+node helper/cli.js install --key <64-char-sender-key> [--types type1,type2] [--app-storage <path>]
+node helper/cli.js stop
+node helper/cli.js status
+node helper/cli.js uninstall [--purge]
+```
+
+- `install` requires a receiver key and optionally a comma-separated list of notification types.
+- `install` must not enable real startup or write outside the configured test/home directories
+  during tests. It refuses a helper storage path equal to, inside, or containing `--app-storage`
+  (and vice versa) with `HELPER_STORAGE_CONFLICT`.
+- `stop` stops the user service without deleting config/storage.
+- `status` reports service state (active/inactive/not-installed) and the configured key/storage
+  summaries without printing secrets.
+- `uninstall` stops/disables/removes the service and config; it preserves helper receiver storage
+  unless `--purge` is supplied.
+- **Linux paths:** config at
+  `$XDG_CONFIG_HOME/hypernotification-helper/config.json` (default
+  `~/.config/hypernotification-helper/config.json`), helper storage at
+  `$XDG_DATA_HOME/hypernotification-helper/receiver` (default
+  `~/.local/share/hypernotification-helper/receiver`), service unit at
+  `$XDG_CONFIG_HOME/systemd/user/hypernotification-helper.service` (default
+  `~/.config/systemd/user/hypernotification-helper.service`). `HYPERNOTIFICATION_HELPER_HOME`
+  overrides the base directory for isolated tests.
+- The Linux unit uses an absolute `node` executable, the absolute `helper/daemon.js` path, and
+  quoted `ExecStart` arguments so spaces in the clone path work. `WantedBy=default.target` makes
+  it start at user login once enabled. Tests use a fake `systemctl` runner; this plan's author
+  does not run `install` on the user's real system.
+- **Windows paths and mechanisms (M10a):** config at
+  `%APPDATA%\hypernotification-helper\config.json`, helper storage at
+  `%LOCALAPPDATA%\hypernotification-helper\receiver`, PID file at
+  `%LOCALAPPDATA%\hypernotification-helper\helper.pid`, and per-user login startup in
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value `HypernotificationHelper`.
+  `HYPERNOTIFICATION_HELPER_HOME` maps isolated config/data under
+  `<home>\AppData\Roaming\hypernotification-helper` and
+  `<home>\AppData\Local\hypernotification-helper`. `reg.exe` Run-key operations with a
+  260-character command-line limit and `taskkill.exe /PID <pid> /T /F` remain confirmed and
+  unchanged. Windows uses no WSL, systemd, notify-send, or admin elevation.
+  - **Popup mechanism status (implemented):** the earlier WinForms
+    `NotifyIcon.ShowBalloonTip` popup and a custom per-user Start-menu shortcut/AUMID WinRT
+    toast both ran without error but showed no popup in manual tests on the user's real Windows
+    machine, so both were rejected. The implemented Windows popup path uses built-in Windows
+    PowerShell 5.1 (`powershell.exe`) WinRT types and the built-in Windows PowerShell
+    AppUserModelID
+    `{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe`
+    with **no shortcut creation**. A manual standalone toast using this method displayed on the
+    user's real Windows laptop. `helper/platform/win32-notify.ps1` loads
+    `Windows.UI.Notifications.ToastNotificationManager`,
+    `Windows.UI.Notifications.ToastNotification`, and `Windows.Data.Xml.Dom.XmlDocument`, builds
+    a `ToastGeneric` toast with title/body inserted as XML text nodes (`CreateTextNode`, so
+    quotes, `<`, `&`, Unicode, and newlines are safe), and calls
+    `CreateToastNotifier($appId).Show($toast)`. Title/body still come from the existing
+    environment variables with the same fallbacks, no shell, and no shortcut file. Popups
+    display as **"Windows PowerShell"**; a custom app name and icon (custom shortcut/AUMID or
+    Windows App SDK `AppNotificationManager`, which requires a runtime dependency) is explicit
+    future work. The notifier logs its Setting (PowerShell command, AppUserModelID, script path)
+    and captures/logs PowerShell stderr; the script writes errors to stderr and exits non-zero,
+    and failures remain `NOTIFY_FAILED`. `HYPERNOTIFICATION_POPUP_ICON` is still passed for
+    compatibility but the current `ToastGeneric` toast does not change appearance by priority.
+    - Requirements on the Windows machine: Windows 10/11 interactive user session with built-in
+      Windows PowerShell 5.1; notifications enabled globally and for Windows PowerShell in
+      Settings > System > Notifications; Focus Assist / Do Not Disturb / quiet hours not
+      suppressing banners. The helper must run in the logged-in user session (Run-key startup
+      does), not as a Windows service/Session 0.
+    - Manual Windows verification still required end-to-end after helper integration: run
+      `install`, trigger a sender notification, confirm a visible native toast (shown as
+      "Windows PowerShell"), verify it still appears after sign-out/sign-in startup, then
+      `uninstall` removes the Run value (no shortcut exists to remove). Until the user confirms,
+      full helper popup and login startup remain **not tested on Windows**.
+  - GitHub Actions CI/README test-status work for Windows remains M10c; do not claim real Windows
+    verification from Linux-host fake tests.
+- **Planned macOS paths and mechanisms (M10b, awaiting approval):** each platform adapter owns
+  its config/data/startup paths under the user profile, with `HYPERNOTIFICATION_HELPER_HOME`
+  retained as the isolated test override. Confirm exact macOS mechanisms during M10b; do not
+  reuse Linux systemd or WSL for macOS.
+
+### Helper daemon and notifier (M9)
+
+- `helper/daemon.js` exports `startHelper(config, options?)` for tests/embedding and runs as a
+  process via `node helper/daemon.js --config <path>` when launched by systemd.
+- `startHelper` validates the helper config, opens `new Hypernotification(config.storage, {
+  key: config.key, types? })` in **helper-owned storage only**, attaches `'notification'` and
+  `'warning'` listeners, calls `ready()`/`listen()`, and returns a handle with `close()`.
+- Tests inject a local testnet DHT factory and fake notifier; production uses the public DHT
+  default and a platform-selected notifier (Linux `notify-send` in M9; Windows WinRT toast via
+  built-in Windows PowerShell 5.1 and its built-in AppUserModelID in M10a; macOS adapter planned
+  for M10b).
+- Popups: summary = `notification.title`, body = `notification.body` (or `notification.type` when
+  body is empty); Linux urgency maps `low → low`, `normal → normal`, `high → critical` and
+  arguments are passed to `notify-send` without a shell. Missing/failing notifier or malformed
+  remote blocks are logged/handled without crashing the daemon.
+- Graceful `SIGTERM`/`SIGINT` closes the receiver, swarm, DHT, cores and Corestore. Because the
+  helper has its own delivery ledger, restarting it does not replay old popups; missed
+  notifications catch up while the sender or a copy-holding peer is online.
+
+### Helper config format (v1)
+
+```json
+{
+  "v": 1,
+  "key": "<64-char sender public key>",
+  "types": ["build.finished", "message"],
+  "storage": "/home/user/.local/share/hypernotification-helper/receiver",
+  "appStorage": "/home/user/app-data/hypernotification"
+}
+```
+
+- `v` must be `1`; `key` is 64 hex characters; `types` is optional (same validation/limit as core:
+  ≤128 valid type strings, deduplicated; omitted means all; `[]` means none); `storage` is a
+  required absolute path; `appStorage` is optional but, when present, must be an absolute path
+  that is not the same as, inside, or containing `storage`. Unknown fields reject with
+  `INVALID_HELPER_CONFIG`.
+- Config files written by the installer use mode `0600` on POSIX and restrictive per-user
+  permissions on Windows (platform-appropriate, documented best effort). No Firebase/APNs
+  credentials belong in helper config, repo files, or the helper storage.
+
+### Cross-platform helper extension (M10a adapter + Windows WinRT toast implemented; M10b–M10c awaiting approval)
+
+M9–M10 were Linux-only (`helper/notifier.js` used `notify-send` and `helper/service.js` used
+`systemd --user`). M10a refactors them behind a per-OS adapter contract and implements the
+native Windows adapter; keep the same CLI commands, config v1 shape, storage-separation checks,
+daemon behavior, and public core API on every OS. macOS remains planned for M10b.
+
+- **Files:** add `helper/platform/index.js` (automatic selection from `process.platform`) plus
+  `helper/platform/linux.js`, `helper/platform/win32.js`, and `helper/platform/darwin.js`.
+  Shared config/daemon/CLI code selects the adapter automatically; unsupported platforms report
+  a stable error rather than guessing. Tests can inject an adapter/platform and fake command
+  runners/notifiers.
+- **Linux adapter:** preserve M9–M10 behavior (`notify-send`, `systemd --user` unit, XDG paths,
+  `WantedBy=default.target`, existing CLI output) and keep existing Linux tests passing.
+- **Windows adapter (`win32`, M10a implemented):** native Windows Node process only; no WSL, no
+  systemd, no `notify-send`, no shortcut. Uses built-in Windows PowerShell 5.1 WinRT
+  `ToastNotificationManager` + `ToastNotification` + `ToastGeneric` XML with the built-in Windows
+  PowerShell AppUserModelID (displayed as "Windows PowerShell"; custom app name/icon is future
+  work), XML text nodes for safe title/body escaping, and logs the notifier setting and
+  PowerShell stderr/failures. Registers per-user native Windows login startup through `HKCU` Run
+  + `reg.exe` without admin elevation/system-wide changes. Uses Windows path rules (drive/UNC
+  paths, separators, case-insensitive storage-conflict comparison) and user-profile
+  config/data/startup paths with `HYPERNOTIFICATION_HELPER_HOME` override. Same
+  install/stop/status/uninstall(+purge) semantics and no full key in output. Existing fake-command
+  tests pass on the Linux host and a manual standalone toast using this method displayed on real
+  Windows, but full helper end-to-end popup and login startup are **not tested on Windows** until
+  the user runs them.
+- **macOS adapter (`darwin`):** native macOS Notification Center popup and per-user LaunchAgent
+  login startup (`RunAtLoad`), using confirmed macOS tools/commands and `launchctl` lifecycle
+  operations. Use macOS user-profile config/data paths and `~/Library/LaunchAgents/` for the
+  LaunchAgent, with `HYPERNOTIFICATION_HELPER_HOME` override. Same command semantics, config v1,
+  storage separation, status, and no-full-key output. Confirm the exact notification and
+  `launchctl` commands during M10b; if unconfirmed, stop and ask.
+- **Safety:** popup/startup commands use argument arrays/fixed templates, never a shell; escape
+  Windows command/startup quoting and macOS plist XML/paths correctly; handle titles/bodies with
+  quotes, newlines, Unicode, and leading dashes. No credentials, no startup changes, and no real
+  popup display in unit tests or CI.
+- **CI:** add `.github/workflows/ci.yml` running the suite on `ubuntu-latest`, `windows-latest`,
+  and `macos-latest` with Node versions within the `>=20` engine range. Tests run with temp homes
+  and fake OS adapters/commands; no GitHub secrets and no real startup/popup side effects. Each
+  native runner additionally verifies default adapter selection and safe `status` behavior when
+  not installed.
+- **README honesty:** add a per-OS tested vs. not-tested table covering automated CI coverage,
+  fake-adapter tests, real desktop popup manual verification, and real login-startup
+  install/verification. Do not mark a flow as tested until it has actually passed; clearly label
+  real-OS popups/login startup not manually verified in CI.
+
+### Optional mobile blind-push (M11 — deferred until after M10a–M10c)
+
+- A thin optional module under `helper/blind-push/` (not loaded by `src/` or the default helper)
+  connects `Hypernotification` sender/receiver usage to the Holepunch stack confirmed from
+  `blind-push`, `blind-peering`, `blind-peer`, and `blind-push-gateway-cli` sources/docs:
+  - sender: after appending, ask configured blind peer(s) to keep the notification core and send a
+    notification proof via `blindPeering.sendNotification(...)`/saved `upgrade` length;
+  - mobile receiver: receive the gateway push payload, call `blindPush.readNotification(...)`
+    to verify/learn newer core state, then replicate/fetch the block through the normal receiver.
+- Covered by a local testnet test with a local blind peer and a `blind-push-gateway run --dry-run`
+  process/config; no public network or real FCM/APNs delivery is required.
+- Setup guide `docs/MOBILE_PUSH.md` documents Firebase service-account config, APNs key/topic
+  fields, gateway config, sender/receiver wiring, credential/permission hygiene, and dry-run
+  verification. Exact CLI/config fields are taken only from the listed repos/docs and installed
+  package sources when M11 starts; if an API cannot be confirmed, work stops and asks.
+- **Status:** deferred; do not start M11 until M10a–M10c are approved and complete.
+
 ## 3. Data format (v1)
 
 - Storage: one notification per Hypercore block in a single core.
@@ -440,6 +703,24 @@ Everything lives directly in the current `hypernotification` folder (no nested
 │   ├── state.js                  # local delivery ledger/cursor + read-state helpers
 │   ├── constants.js              # limits, version, core/state names
 │   └── errors.js                 # error helper with stable codes
+├── .github/
+│   └── workflows/
+│       └── ci.yml                # GitHub Actions matrix: ubuntu/windows/macos (M10c)
+├── helper/                       # separate from core src/; OS helper + optional mobile support
+│   ├── config.js                 # helper config validation + storage-conflict checks
+│   ├── notifier.js               # Linux notify-send popup adapter (moved behind platform adapter)
+│   ├── daemon.js                 # startHelper() + daemon process entry (M9)
+│   ├── service.js                # current Linux service implementation (M10; moved behind adapter)
+│   ├── cli.js                    # same helper commands on all OSes (M10, M10a–M10b)
+│   ├── platform/
+│   │   ├── index.js              # automatic adapter selection from process.platform (M10a)
+│   │   ├── linux.js              # notify-send + systemd --user adapter (M10a)
+│   │   ├── win32.js              # native Windows popup + login startup adapter (M10a)
+│   │   ├── win32-notify.ps1      # WinRT ToastGeneric popup script (M10a)
+│   │   └── darwin.js             # macOS Notification Center + LaunchAgent adapter (M10b)
+│   └── blind-push/               # optional mobile module (M11, deferred; not loaded by default)
+├── docs/
+│   └── MOBILE_PUSH.md            # Firebase/APNs + dry-run gateway setup guide (M11)
 ├── test/
 │   ├── helpers/
 │   │   ├── testnet.js            # local loopback HyperDHT bootstrapper + temp DHT nodes
@@ -455,7 +736,15 @@ Everything lives directly in the current `hypernotification` folder (no nested
 │   ├── several-receivers.test.js # includes sender-offline peer-copy catch-up
 │   ├── read-state.test.js
 │   ├── malformed-remote.test.js
-│   └── shutdown.test.js
+│   ├── shutdown.test.js
+│   ├── helper-config.test.js     # M9 config + storage separation
+│   ├── helper-notifier.test.js   # M9 Linux notify-send args/error containment
+│   ├── helper-daemon.test.js     # M9 local testnet, app-closed delivery, restart, close
+│   ├── helper-service.test.js    # M10 Linux fake systemd install/stop/status/uninstall
+│   ├── helper-platform.test.js   # M10a automatic adapter selection + shared contract
+│   ├── helper-windows.test.js    # M10a native Windows fake popup/startup lifecycle
+│   ├── helper-macos.test.js      # M10b native macOS fake popup/LaunchAgent lifecycle
+│   └── blind-push-local.test.js  # M11 deferred local testnet + dry-run gateway
 ├── examples/
 │   ├── sender.js                 # CJS: prints key, sends each typed line
 │   ├── receiver.js               # CJS: receiver.js <key> [types...]
@@ -499,6 +788,28 @@ Development dependencies:
 - `brittle`: test runner.
 - `hyperdht`: local loopback bootstrap node and per-instance DHT nodes for tests.
 
+Extension dependencies (M9–M11):
+
+- Helper (M9–M10 Linux): **no new npm dependencies**. Uses Node built-ins in `helper/` only
+  (`node:fs`, `node:path`, `node:child_process`, `node:os`) plus the public core package API.
+  Host commands used at runtime: `systemctl --user` and `notify-send` (confirmed installed on
+  this laptop's Ubuntu 24.04 WSL2 session; both are pre-existing OS tools, not installed by
+  this work). Tests inject fakes and never invoke the real service manager.
+- Cross-platform helper (M10a–M10b): prefer **no new npm dependencies**; use Node built-ins and
+  confirmed OS-native tools/mechanisms on Windows and macOS (Windows native notifications/login
+  startup without WSL; macOS Notification Center/LaunchAgent). Exact mechanisms/commands must be
+  confirmed from available platform docs/tools before coding; if a new dependency is truly
+  required, stop and ask before adding it. Tests and CI inject fake command runners/notifiers and
+  never touch real startup entries or show real popups. `src/` and core runtime dependencies
+  remain unchanged.
+- CI (M10c): GitHub Actions workflow uses GitHub-hosted `ubuntu-latest`, `windows-latest`, and
+  `macos-latest` runners with Node versions supported by `engines.node >= 20`; no secrets, no
+  global installs, and no real service/startup/notification side effects.
+- Optional mobile blind-push (M11, deferred): dependencies and versions must be confirmed from
+  the four listed repos/docs and installed package sources before adding; they are optional and
+  must not be required by `src/`, the default helper, or existing tests. No global installs, no
+  credentials, and no version bump without approval.
+
 Runtime compatibility:
 
 - **Node.js**: CommonJS package, target `node >= 20`; examples/tests use `require`.
@@ -510,10 +821,13 @@ Runtime compatibility:
   data to the Electron main process over the template's FramedStream pipe.
 - Terminal examples use Node CommonJS with `node:readline`/`process.argv` and README shows
   `node examples/...` commands.
-- Tests run with Brittle on Node. A CommonJS-load test runs in the suite. If a `bare` runtime
-  binary is already available, an optional Bare smoke test of require/ready/close is run; no
-  global installation will be performed. The Electron example is checked through a worker/import
-  smoke path and documented manual template run; Electron itself is not installed globally.
+- Tests run with Brittle on Node on Linux, Windows, and macOS via GitHub Actions (M10c). A
+  CommonJS-load test runs in the suite. If a `bare` runtime binary is already available, an
+  optional Bare smoke test of require/ready/close is run; no global installation will be
+  performed. The Electron example is checked through a worker/import smoke path and documented
+  manual template run; Electron itself is not installed globally. Platform-specific helper tests
+  use injected platform/adapter and fake command runners so they can run on every host OS without
+  real popups/startup changes.
 
 ## 6. Security limits and resilience
 
@@ -550,6 +864,24 @@ Runtime compatibility:
   listeners; reject post-close operations (including read APIs); no events after close begins.
 - **Error containment**: attach socket/swarm connection error handlers so peer churn does not
   become unhandled errors; propagate startup/storage failures to callers.
+- **Helper isolation**: helper config is a strict v1 JSON shape; key must be 64 hex chars; types
+  follow core limits (≤128); `storage` must be absolute for the selected OS; helper storage and
+  app storage must not be equal or nested in either direction (`HELPER_STORAGE_CONFLICT`),
+  including Windows case-insensitive drive/UNC path comparison and separator normalization. The
+  helper never reads or writes app storage. Config written by the installer uses mode `0600` on
+  POSIX and restrictive per-user permissions on Windows (documented best effort).
+- **Helper process safety**: popups use `spawn`/`execFile` argument arrays without a shell on
+  every OS; Windows command/startup quoting and macOS plist XML/path escaping are generated from
+  fixed templates with proper escaping, not arbitrary shell input. Notification title/body are
+  already bounded by core validation (title ≤256 bytes, body ≤4096 bytes). Popup failures and
+  warnings are contained and logged, never crash the receiver loop. Linux service unit paths are
+  quoted and generated from fixed templates; `stop`/`uninstall` only target the package's own
+  service/startup entry on each OS.
+- **Secrets and startup**: no credentials in repo, config, logs, or storage; no automatic
+  install/startup/linger/Windows-login/macOS-LaunchAgent changes are run by the implementer. No
+  test or CI job may show real popups or install real startup entries. The mobile gateway guide
+  requires service-account/APNs files outside git with restrictive permissions and uses dry-run
+  by default for local tests.
 - **Documented limitations**: plaintext payloads to key holders, public DHT metadata/IP exposure
   as normal for Hyperswarm, no application-level spam/rate limit because only the writer key
   holder can append, catch-up requires an online peer with the missing blocks, sender clock used
@@ -657,8 +989,95 @@ sleeps.
     - Invalid storage and corrupted local state reject predictably; peer churn/connection errors
       do not become unhandled errors.
 
+11. **Helper config and storage separation** (`helper-config.test.js`, M9)
+    - Valid v1 config accepts key, optional types, absolute storage/appStorage; rejects missing
+      or wrong `v`, bad/missing key, invalid/too-many types, relative/empty storage, unknown
+      fields, non-object JSON, and unreadable/missing config with stable codes.
+    - `appStorage` equal to, inside, or containing helper `storage` (and the reverse) rejects with
+      `HELPER_STORAGE_CONFLICT`; distinct sibling paths are accepted and resolved.
+    - Tests use temp directories only; no real user config paths are touched.
+12. **Helper notifier and daemon** (`helper-notifier.test.js`, `helper-daemon.test.js`, M9)
+    - Notifier builds `notify-send` args without a shell for low/normal/high urgency
+      (`low`/`normal`/`critical`), uses title and body/type fallback, and reports spawn/exit
+      failures without throwing or stopping delivery.
+    - With a local testnet sender and a fake notifier, a helper started in its own temp storage
+      receives a notification and shows one popup while no app receiver is running (simulating the
+      app being closed); payload title/body/priority are correct.
+    - Helper keeps running after the "app" receiver closes; a popup fires for a new send. Restarting
+      the helper with the same config/storage emits no old popup and catches up missed sends when
+      the sender is online; type filters are honored.
+    - Helper close is graceful/idempotent, releases storage, and leaves app storage untouched;
+      with distinct storage an app receiver and helper can run together without sharing files.
+    - Malformed remote blocks produce warnings without popups/crash; storage conflict is rejected
+      before opening the receiver; tests never touch the real systemd service or show real popups.
+13. **Linux helper service commands** (`helper-service.test.js`, M10; Linux adapter regression
+    coverage in M10a)
+    - Fake `systemctl` runner in temp XDG dirs records exact commands: `install` writes config
+      (`0600`), writes a valid unit with absolute quoted `ExecStart`, daemon-reload, enable, start;
+      `stop` calls stop; `status` reports active/inactive/not-installed without secrets; `uninstall`
+      disables/removes unit/config and preserves storage unless `--purge`, which removes it.
+    - Reinstall updates config; bad/missing key/flags fail before touching the service; storage
+      conflicts fail before writing anything; idempotent stop/status/uninstall are safe; no real
+      user systemd directory or service is modified.
+14. **Platform adapter selection and shared helper contract** (`helper-platform.test.js`, M10a)
+    - Automatic selection maps `linux`/`win32`/`darwin` to the right adapter and rejects
+      unsupported platforms with a stable code; tests can inject platform/adapter/fake runners.
+    - Same config v1 validation, storage-conflict checks (including Windows path normalization,
+      drive/UNC and case-insensitive comparisons), key/type normalization, status shape, and CLI
+      output on all adapters; no OS-specific imports/code in `src/` or core entry.
+    - Daemon starts via selected platform notifier with fake notifier/local testnet; popup/warning
+      failures contained; close idempotent; app/helper storage remain separate.
+    - Linux regression tests continue passing unchanged in behavior under the adapter.
+15. **Windows native helper adapter** (`helper-windows.test.js`, M10a)
+    - Popup adapter builds Windows-native WinRT toast commands/arguments without a shell for
+      low/normal/high, title, body/type fallback, Unicode, quotes, newlines, and leading dashes;
+      uses the built-in Windows PowerShell AppUserModelID with no shortcut creation; toast script
+      builds `ToastGeneric` XML with safe text nodes; logs the notifier setting and PowerShell
+      stderr; script writes errors to stderr and exits non-zero; spawn/exit failures report
+      `NOTIFY_FAILED` without stopping delivery.
+    - Fake Windows login-startup/service runner records exact install/start/stop/status/uninstall
+      operations using temp Windows-style isolated paths; config restrictive permissions, generated
+      startup entry/script with quoted absolute Node/daemon/config paths for paths with spaces;
+      reinstall updates config/startup; `--purge` behavior; status active/inactive/not-installed
+      without full key.
+    - Bad/missing key/flags and storage conflicts (equal, nested, case-insensitive, drive/UNC)
+      fail before writing anything or invoking commands; idempotent stop/status/uninstall; no WSL,
+      systemd, `notify-send`, admin elevation, or real Windows startup/popup is invoked.
+16. **macOS native helper adapter** (`helper-macos.test.js`, M10b)
+    - Popup adapter builds native macOS notification commands/arguments without a shell for
+      priority/title/body/fallback/escaping (quotes, newlines, Unicode, leading dashes) and reports
+      spawn/exit failures without stopping delivery.
+    - LaunchAgent generation is valid plist XML with escaped paths/arguments, absolute Node/daemon/
+      config paths (including spaces), `RunAtLoad`, and fixed label; fake launchctl runner records
+      install/bootstrap/start/stop/status/uninstall(+purge) operations, temp macOS paths, idempotent
+      behavior, status without full key.
+    - Bad/missing key/flags and storage conflicts fail before writing anything or invoking
+      commands; no real LaunchAgent is loaded/removed, no real Notification Center popup is shown,
+      and no macOS login/startup setting is changed.
+17. **GitHub Actions all three OSes + README tested/untested separation**
+    (`helper-ci-contract.test.js` where necessary, `.github/workflows/ci.yml`, README; M10c)
+    - Workflow has Ubuntu, Windows, and macOS jobs with Node versions supported by `>=20`, runs
+      `npm ci` and `npm test`, uses no secrets, and never runs real service/startup/popup actions.
+    - All core and helper unit tests run on all three runners with injected platform/fakes and
+      temp homes; each native runner also verifies default adapter selection and `status`
+      not-installed behavior safely. No real user startup files or notification tools are invoked.
+    - README has explicit per-OS tested vs. not-tested rows for automated CI, fake-adapter tests,
+      real desktop popup manual verification, and real login-startup install/verification; no
+      untested flow is claimed as tested.
+18. **Optional blind-push local dry-run** (`blind-push-local.test.js`, M11 — deferred)
+    - Local testnet: sender + local blind peer + dry-run gateway + receiver path; sender registers
+      the core and sends a blind-push notification; gateway dry-run logs a push payload; receiver
+      verifies/learns newer state and fetches/receives the notification; core message format remains
+      compatible, invalid payloads fail closed, and no public network/Firebase/APNs is used.
+    - Setup guide contains confirmed config keys/flags for Firebase and APNs plus dry-run and
+      credential-hygiene steps.
+
 Test rules during implementation: write the test first for each milestone, watch it fail, add
 code, run **all** tests after each milestone, and never delete or weaken a test to make it pass.
+Tests and CI must use injected platform adapters/fake command runners/fake notifiers and temp
+directories; never open real popups, install real login-startup entries, or change startup
+settings. After each milestone report in simple words what works, how to test it, and what is not
+done yet, then stop and wait for `continue` before starting the next milestone.
 
 ## 8. Milestones (test first, then code; run all tests after each)
 
@@ -733,6 +1152,123 @@ code, run **all** tests after each milestone, and never delete or weaken a test 
   - Run full test suite, CommonJS worker/import smoke checks, and local two-process example smoke
     test. Do not bump version or publish without approval.
 
+- [x] **M9 — Background helper daemon, OS popups, isolated storage**
+  - Write failing helper-config, helper-notifier, and helper-daemon tests first (valid/invalid
+    config, storage conflicts, popup args/error handling, app-closed delivery on local testnet,
+    restart/catch-up, type filters, malformed blocks, clean close, distinct storage).
+  - Add `helper/config.js`, `helper/notifier.js`, and `helper/daemon.js` using only Node built-ins
+    plus the public core API; add `helper` to package `files`; add a manual run example in docs.
+  - Do not add OS code to `src/`, do not install a service or show real popups in tests, do not
+    bump version. Run all tests; update `plan.md`, `README.md`, and `CHANGELOG.md` (Unreleased).
+
+- [x] **M10 — Helper install/stop/status/uninstall commands and login startup (Linux only;
+  Windows/macOS support in M10a–M10b)**
+  - Write failing `helper-service.test.js` first with a fake systemctl runner and temp
+    XDG/HYPERNOTIFICATION_HELPER_HOME directories.
+  - Implement `helper/service.js` and `helper/cli.js`: strict config/storage-conflict checks,
+    mode-0600 config, systemd user unit with quoted absolute ExecStart and `WantedBy=default.target`,
+    install/enable/start, stop, status, uninstall (+ `--purge`), safe idempotency, no secret output.
+  - Document exact commands, login/WSL caveat, and that running `install` on the real laptop
+    requires the user's permission. Do not execute install or change startup settings. Run all
+    tests; update `plan.md`, `README.md`, and `CHANGELOG.md`.
+
+- [x] **M10a — Platform adapter abstraction + native Windows helper**
+  - Wrote failing tests first: `helper-platform.test.js` (automatic adapter selection and shared
+    config/storage/CLI/daemon contract), `helper-windows.test.js` (Windows path resolution and
+    conflict comparisons, native popup argument/escaping/error containment, fake Windows
+    login-startup/service runner install/start/stop/status/uninstall/purge, idempotency, bad
+    input/storage conflict before writes, CLI output without full key), and Linux adapter
+    regression coverage so existing M9–M10 behavior stays passing.
+  - Refactored helper selection behind `helper/platform/index.js` and
+    `helper/platform/linux.js`; preserved Linux behavior/paths/commands. Added
+    `helper/platform/win32.js` and `helper/platform/win32-notify.ps1` for **native Windows**:
+    no WSL, no systemd, no `notify-send`, no admin elevation/system-wide changes; per-user
+    `HKCU` Run login startup via `reg.exe`; Windows drive/UNC/case-insensitive storage checks;
+    Windows user-profile config/data/startup paths with `HYPERNOTIFICATION_HELPER_HOME` override;
+    same install/stop/status/uninstall(+purge) semantics and daemon behavior.
+  - Confirmed Windows mechanisms from official Microsoft documentation (Windows PowerShell 5.1,
+    WinRT `ToastNotificationManager`/`ToastNotification`/`ToastGeneric` XML, Run/RunOnce
+    registry keys, reg add/query/delete, taskkill) before implementation. No new npm
+    dependencies; no real install or startup change was run. Helper path/mode test assertions
+    avoid Linux-only assumptions so the suite can run on Windows. Core `src/` and version remain
+    unchanged. Full Linux-host suite passes 75/75 tests and 879/879 asserts; real Windows
+    popup/login startup are marked **not tested on Windows** in README pending user
+    verification. Updated `plan.md`, `README.md`, and `CHANGELOG.md` (Unreleased); stopped for
+    approval before M10b/M10c.
+  - **Real-Windows findings and follow-up:** the user's manual test of
+    `NotifyIcon.ShowBalloonTip` on real Windows ran without errors but showed no popup; a custom
+    per-user shortcut/AUMID WinRT toast (`Hypernotification.ToastTest`) also printed "Toast sent"
+    but displayed nothing. Both were rejected. A WinRT toast using the built-in Windows
+    PowerShell AppUserModelID
+    `{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe`
+    **did appear** on the user's real Windows laptop.
+  - **M10a follow-up — WinRT toast popup replacement (implemented):** wrote failing
+    `helper-windows.test.js`/toast-script tests first (fake PowerShell/reg/taskkill runners and
+    temp homes; verify built-in PowerShell AUMID, no shortcut creation, `ToastNotificationManager`
+    + `ToastNotification` + `XmlDocument` + `ToastGeneric` XML, `CreateTextNode` title/body
+    safety, environment variables/no shell, notifier setting/error logging, PowerShell stderr
+    capture and non-zero script exit, error containment, no real toast/registry/shortcut changes
+    in tests). Replaced `win32-notify.ps1` with built-in Windows PowerShell 5.1 WinRT
+    `ToastNotificationManager` + `ToastNotification` + `XmlDocument` using `ToastGeneric` XML,
+    the built-in PowerShell AUMID, and no shortcut; kept title/body via environment variables and
+    no shell. Updated `win32.js`/`daemon.js` to log the notifier setting and PowerShell
+    stderr/failures, and updated docs to note popups show as **"Windows PowerShell"** and that a
+    custom app name/icon is future work. Removed legacy WinForms/balloon test expectations and
+    added Windows-host portability fixes (POSIX path/mode assumptions, forced Linux platform for
+    the Linux CLI process test). Full Linux-host suite passes 75/75 tests and 879/879 asserts;
+    manual standalone toast using the built-in PowerShell AUMID succeeded on real Windows, while
+    full helper end-to-end popup and login startup remain **not tested on Windows** pending user
+    verification.
+
+- [ ] **M10b — Native macOS helper adapter (awaiting user approval)**
+  - Write failing `helper-macos.test.js` first: macOS path resolution with isolated home,
+    native popup command/argument escaping/priority/title/body/fallback/error containment,
+    LaunchAgent plist generation (valid XML, escaped paths, absolute Node/daemon/config paths
+    with spaces, `RunAtLoad`, fixed label), fake `launchctl` runner
+    install/bootstrap/start/stop/status/uninstall(+purge), idempotency, bad input/storage
+    conflict before writes, and CLI output without full key.
+  - Implement `helper/platform/darwin.js`: native macOS Notification Center popup and per-user
+    LaunchAgent login startup under `~/Library/LaunchAgents/`, user-profile config/data paths
+    under `~/Library/Application Support/` (confirm exact paths/label during milestone),
+    `HYPERNOTIFICATION_HELPER_HOME` override, same commands/config v1/storage separation/status
+    semantics as Linux/Windows. Confirm exact notification and `launchctl` commands from
+    available platform docs/tools before coding; if unconfirmed, stop and ask. No new npm
+    dependencies unless approved.
+  - Do not load/remove a real LaunchAgent, show real popups, change login settings, or run install
+    on the user's machine or CI. Core `src/` and version remain unchanged. Run all tests; update
+    `plan.md`, `README.md`, and `CHANGELOG.md` (Unreleased); report tested vs untested and stop for
+    approval.
+
+- [ ] **M10c — GitHub Actions tests for Linux, Windows, macOS + README tested/untested separation
+  (awaiting user approval)**
+  - Add `.github/workflows/ci.yml` with a native-runner matrix (`ubuntu-latest`, `windows-latest`,
+    `macos-latest`) and Node versions within `>=20`, running `npm ci` and `npm test`; no secrets,
+    no global installs, no real popup/startup side effects. Ensure core tests and all platform
+    adapter unit tests pass on every runner using temp homes, injected platform/fakes, and safe
+    `status` not-installed smoke checks on each native host; fix cross-platform path/line-ending
+    or test assumptions without weakening tests.
+  - Update `README.md` with an explicit per-OS **Tested vs. not tested** section covering
+    automated CI, fake-adapter coverage, real desktop popup manual verification, and real
+    login-startup install/verification, including that Windows runs natively without WSL and that
+    no startup/login changes were made without user permission. Only mark a flow tested after an
+    actual CI run or manual verification passed; clearly mark anything unverified.
+  - Run all locally available tests, update `plan.md`, `README.md`, and `CHANGELOG.md`
+    (Unreleased; version stays 0.1.0), report exact CI/manual status and what remains untested,
+    then stop. Do not start M11.
+
+- [ ] **M11 — Optional blind-push for mobile with local testnet + dry-run gateway (deferred; do
+  not start until M10a–M10c are approved and complete)**
+  - Deferred per user request; keep in the plan for later.
+  - Before coding, confirm exact APIs/config/flags from the listed repos/docs and installed
+    package sources. If any required API cannot be confirmed, stop and ask.
+  - Write failing local testnet test first (sender + blind peer + dry-run gateway + receiver
+    proof/verify/fetch path, invalid payload handling, no public network/credentials).
+  - Add optional module under `helper/blind-push/` and setup guide `docs/MOBILE_PUSH.md` for
+    Firebase service-account config, APNs key/topic, gateway config, sender/receiver wiring,
+    dry-run, and credential hygiene. Keep optional deps out of core loading paths.
+  - Run all tests; update `plan.md`, `README.md`, `CHANGELOG.md` (Unreleased, still version
+    0.1.0). Report and stop.
+
 ## 9. Versioning and documentation rules
 
 - Start at `0.1.0`; while below `1.0.0`, breaking changes bump minor, new features bump minor,
@@ -742,4 +1278,19 @@ code, run **all** tests after each milestone, and never delete or weaken a test 
   and fixtures. The unreleased title/body-only draft shape is not a valid v1 format.
 - README must state: catch-up requires the sender, or a peer that already has a copy of the
   missing blocks, to be online.
+- The helper extension is documented outside the core API; README must state that the helper has
+  its own storage and never shares storage with the app, that installing any OS service/startup
+  entry requires user permission, and that mobile blind-push requires external Firebase/APNs
+  credentials that are not stored in this repository.
+- README must separate **tested** from **not tested** for each OS (Linux, Windows, macOS) and each
+  flow: automated CI/fake-adapter coverage, real desktop popup verification, and real login
+  startup installation/verification. Windows instructions must describe native Windows support
+  (no WSL required). Never label a flow tested until CI or manual verification actually passed;
+  clearly list manual verification still pending.
+- Cross-platform helper work must not change `src/`, the public core API, or OS-specific code in
+  the core package; adapters live only under `helper/platform/`.
+- New extension work is recorded under an `Unreleased` changelog section while version stays
+  `0.1.0`; no version bump occurs until the user approves one.
 - Never bump the version or run `npm publish` without explicit user approval.
+- Do not run any real install, stop/uninstall affecting user startup, or login-startup setting
+  change on the user's machine without explicit approval; tests/CI use fakes and temp directories.

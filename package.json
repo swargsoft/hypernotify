@@ -17,6 +17,7 @@
   "files": [
     "index.js",
     "src",
+    "helper",
     "examples",
     "README.md",
     "CHANGELOG.md"
