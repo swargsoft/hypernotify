@@ -2,23 +2,29 @@
 
 Status: **core 0.1.0 implemented; M9–M10 Linux helper complete; M10a platform adapter +
 native Windows helper implemented with the confirmed WinRT toast method using built-in Windows
-PowerShell's AppUserModelID (no shortcut); manual standalone toast test succeeded on real
-Windows, while full helper end-to-end popup and login startup still await real-Windows
-verification; M10b–M10c awaiting user approval**. Version remains **0.1.0**; not published and
-not bumped.
+PowerShell's AppUserModelID (no shortcut); Windows popup is tested on real Windows and working,
+Windows login startup is not tested yet, Linux popup on WSL2 failed (notification service did
+not start) and is not tested on a real Linux desktop, and macOS is not implemented yet;
+M10b–M10c awaiting user approval**. Version remains **0.1.0**; not published and not bumped.
 All core milestones M1–M8 and extension milestones M9–M10 are complete for Linux. M10a adds the
 platform adapter abstraction and native Windows adapter; the full Brittle suite passes (75/75
 tests, 879/879 asserts) on the Linux host against the local loopback HyperDHT testnet plus
 isolated Linux and fake Windows command-runner tests. A manual real-Windows test of the earlier
 WinForms `NotifyIcon.ShowBalloonTip` popup and a custom shortcut/AUMID WinRT toast both ran
-without error and showed no popup, so both were rejected. A manual standalone WinRT toast using
-the built-in Windows PowerShell AppUserModelID `{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe`
-displayed on the user's real Windows laptop; that method is now implemented in the helper with no
-shortcut creation. Real helper end-to-end popup display and real Windows login startup remain
-**not tested on Windows** yet. M10b (macOS helper) and M10c (cross-platform GitHub Actions plus
-README test-status separation) remain **proposed and not implemented**; M11 optional mobile
-blind-push stays in the plan for later and is deferred until after M10a–M10c are approved and
-complete. Work proceeds one milestone at a time after approval and stops for review after each.
+without error and showed no popup, so both were rejected. A WinRT toast using the built-in
+Windows PowerShell AppUserModelID `{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe`
+was implemented in the helper with no shortcut creation; Windows popup is tested on real Windows
+and working. M10b (macOS helper) and M10c (cross-platform GitHub Actions plus README test-status
+separation) remain **proposed and not implemented**; M11 optional mobile blind-push stays in the
+plan for later and is deferred until after M10a–M10c are approved and complete. Work proceeds one
+milestone at a time after approval and stops for review after each.
+
+Current real-OS verification status:
+- Windows popup: tested on real Windows, working.
+- Windows login startup: not tested yet.
+- Linux popup on WSL2: failed (notification service did not start). Not tested on a real Linux
+  desktop.
+- macOS: not implemented yet.
 
 Target initial version: **0.1.0**. The version will not be bumped or published without approval.
 
@@ -458,6 +464,8 @@ node helper/cli.js uninstall [--purge]
   quoted `ExecStart` arguments so spaces in the clone path work. `WantedBy=default.target` makes
   it start at user login once enabled. Tests use a fake `systemctl` runner; this plan's author
   does not run `install` on the user's real system.
+- **Linux popup verification status:** Linux popup on WSL2 failed (notification service did not
+  start). Not tested on a real Linux desktop.
 - **Windows paths and mechanisms (M10a):** config at
   `%APPDATA%\hypernotification-helper\config.json`, helper storage at
   `%LOCALAPPDATA%\hypernotification-helper\receiver`, PID file at
@@ -475,8 +483,8 @@ node helper/cli.js uninstall [--purge]
     PowerShell 5.1 (`powershell.exe`) WinRT types and the built-in Windows PowerShell
     AppUserModelID
     `{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe`
-    with **no shortcut creation**. A manual standalone toast using this method displayed on the
-    user's real Windows laptop. `helper/platform/win32-notify.ps1` loads
+    with **no shortcut creation**. Windows popup is tested on real Windows and working.
+    `helper/platform/win32-notify.ps1` loads
     `Windows.UI.Notifications.ToastNotificationManager`,
     `Windows.UI.Notifications.ToastNotification`, and `Windows.Data.Xml.Dom.XmlDocument`, builds
     a `ToastGeneric` toast with title/body inserted as XML text nodes (`CreateTextNode`, so
@@ -494,17 +502,16 @@ node helper/cli.js uninstall [--purge]
       Settings > System > Notifications; Focus Assist / Do Not Disturb / quiet hours not
       suppressing banners. The helper must run in the logged-in user session (Run-key startup
       does), not as a Windows service/Session 0.
-    - Manual Windows verification still required end-to-end after helper integration: run
-      `install`, trigger a sender notification, confirm a visible native toast (shown as
-      "Windows PowerShell"), verify it still appears after sign-out/sign-in startup, then
-      `uninstall` removes the Run value (no shortcut exists to remove). Until the user confirms,
-      full helper popup and login startup remain **not tested on Windows**.
+    - **Windows verification status:** Windows popup is tested on real Windows and working.
+      Windows login startup is not tested yet; to verify it later, run `install`, sign out and
+      back in, trigger a sender notification, confirm the toast appears (shown as "Windows
+      PowerShell"), then `uninstall` removes the Run value (no shortcut exists to remove).
   - GitHub Actions CI/README test-status work for Windows remains M10c; do not claim real Windows
     verification from Linux-host fake tests.
-- **Planned macOS paths and mechanisms (M10b, awaiting approval):** each platform adapter owns
-  its config/data/startup paths under the user profile, with `HYPERNOTIFICATION_HELPER_HOME`
-  retained as the isolated test override. Confirm exact macOS mechanisms during M10b; do not
-  reuse Linux systemd or WSL for macOS.
+- **Planned macOS paths and mechanisms (M10b, awaiting approval):** macOS is not implemented
+  yet. Each platform adapter owns its config/data/startup paths under the user profile, with
+  `HYPERNOTIFICATION_HELPER_HOME` retained as the isolated test override. Confirm exact macOS
+  mechanisms during M10b; do not reuse Linux systemd or WSL for macOS.
 
 ### Helper daemon and notifier (M9)
 
@@ -570,9 +577,9 @@ daemon behavior, and public core API on every OS. macOS remains planned for M10b
   paths, separators, case-insensitive storage-conflict comparison) and user-profile
   config/data/startup paths with `HYPERNOTIFICATION_HELPER_HOME` override. Same
   install/stop/status/uninstall(+purge) semantics and no full key in output. Existing fake-command
-  tests pass on the Linux host and a manual standalone toast using this method displayed on real
-  Windows, but full helper end-to-end popup and login startup are **not tested on Windows** until
-  the user runs them.
+  tests pass on the Linux host. Windows popup is tested on real Windows and working; Windows
+  login startup is not tested yet. Linux popup on WSL2 failed (notification service did not
+  start) and is not tested on a real Linux desktop.
 - **macOS adapter (`darwin`):** native macOS Notification Center popup and per-user LaunchAgent
   login startup (`RunAtLoad`), using confirmed macOS tools/commands and `launchctl` lifecycle
   operations. Use macOS user-profile config/data paths and `~/Library/LaunchAgents/` for the
@@ -1191,10 +1198,8 @@ done yet, then stop and wait for `continue` before starting the next milestone.
     registry keys, reg add/query/delete, taskkill) before implementation. No new npm
     dependencies; no real install or startup change was run. Helper path/mode test assertions
     avoid Linux-only assumptions so the suite can run on Windows. Core `src/` and version remain
-    unchanged. Full Linux-host suite passes 75/75 tests and 879/879 asserts; real Windows
-    popup/login startup are marked **not tested on Windows** in README pending user
-    verification. Updated `plan.md`, `README.md`, and `CHANGELOG.md` (Unreleased); stopped for
-    approval before M10b/M10c.
+    unchanged. Full Linux-host suite passes 75/75 tests and 879/879 asserts. Updated `plan.md`,
+    `README.md`, and `CHANGELOG.md` (Unreleased); stopped for approval before M10b/M10c.
   - **Real-Windows findings and follow-up:** the user's manual test of
     `NotifyIcon.ShowBalloonTip` on real Windows ran without errors but showed no popup; a custom
     per-user shortcut/AUMID WinRT toast (`Hypernotification.ToastTest`) also printed "Toast sent"
@@ -1215,10 +1220,10 @@ done yet, then stop and wait for `continue` before starting the next milestone.
     stderr/failures, and updated docs to note popups show as **"Windows PowerShell"** and that a
     custom app name/icon is future work. Removed legacy WinForms/balloon test expectations and
     added Windows-host portability fixes (POSIX path/mode assumptions, forced Linux platform for
-    the Linux CLI process test). Full Linux-host suite passes 75/75 tests and 879/879 asserts;
-    manual standalone toast using the built-in PowerShell AUMID succeeded on real Windows, while
-    full helper end-to-end popup and login startup remain **not tested on Windows** pending user
-    verification.
+    the Linux CLI process test). Full Linux-host suite passes 75/75 tests and 879/879 asserts.
+    Windows popup is tested on real Windows and working. Windows login startup is not tested yet.
+    Linux popup on WSL2 failed (notification service did not start) and is not tested on a real
+    Linux desktop. macOS is not implemented yet.
 
 - [ ] **M10b — Native macOS helper adapter (awaiting user approval)**
   - Write failing `helper-macos.test.js` first: macOS path resolution with isolated home,

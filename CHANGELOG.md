@@ -4,6 +4,14 @@ All notable changes to `hypernotification` are documented here.
 
 ## [Unreleased]
 
+### Verification status
+
+- Windows popup: tested on real Windows, working.
+- Windows login startup: not tested yet.
+- Linux popup on WSL2: failed (notification service did not start). Not tested on a real Linux
+  desktop.
+- macOS: not implemented yet.
+
 ### Added
 
 - Separate background helper files under `helper/` (not loaded by the core package API):
@@ -51,18 +59,18 @@ All notable changes to `hypernotification` are documented here.
     (PowerShell command, AppUserModelID, script path), captures and logs PowerShell stderr/errors,
     and reports failures as `NOTIFY_FAILED`; the PowerShell script writes errors to stderr and
     exits non-zero. The earlier WinForms `NotifyIcon.ShowBalloonTip` and custom shortcut/AUMID
-    toast attempts were rejected after real-Windows tests showed no popup; the built-in
-    PowerShell AppUserModelID toast method was confirmed with a manual standalone toast on a real
-    Windows laptop.
+    toast attempts were rejected after real-Windows tests showed no popup. Windows popup is
+    tested on real Windows and working.
   - Registers per-user login startup in
     `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value `HypernotificationHelper` using
     `reg.exe`, enforces the documented 260-character command-line limit
     (`STARTUP_COMMAND_TOO_LONG`), starts the daemon detached and hidden with a PID file, stops
     with `taskkill.exe /PID <pid> /T /F`, and supports `install`, `stop`, `status`,
     `uninstall [--purge]` without admin elevation or printing the full key.
-  - Windows behavior is covered by fake command-runner/popup tests on the Linux host; full
-    helper end-to-end popup and login-startup installation/verification remain **not tested on
-    a real Windows machine** yet.
+  - Windows behavior is covered by fake command-runner/popup tests on the Linux host. Windows
+    popup is tested on real Windows and working. Windows login startup is not tested yet. Linux
+    popup on WSL2 failed (notification service did not start) and is not tested on a real Linux
+    desktop. macOS is not implemented yet.
 - Helper config, notifier, daemon, platform-selection, Windows adapter, and service tests using
   a local testnet, fake notifier, and fake systemctl/reg.exe/taskkill.exe/powershell.exe runners,
   with explicit POSIX path options and platform-aware permission checks so the suite can run on

@@ -521,6 +521,8 @@ node helper/cli.js uninstall [--purge]
   user systemd session must be available; starting WSL automatically at Windows login and
   enabling linger or other system-level startup settings are separate Windows/system changes not
   performed by this package. Use `node helper/cli.js uninstall` to remove the service/config.
+- **Verification status:** Linux popup on WSL2 failed (notification service did not start). Not
+  tested on a real Linux desktop.
 
 #### Native Windows behavior (no WSL required)
 
@@ -555,11 +557,9 @@ The helper runs as a native Windows Node process. It does not use WSL, `systemd`
   its PID. Reinstall stops the old PID, updates config/startup, and starts a new daemon. `stop`
   uses `taskkill.exe /PID <pid> /T /F` and removes the PID file; `uninstall` also deletes the
   `Run` value and config.
-- **Not fully tested on Windows yet:** the Windows adapter is implemented and covered by fake
-  `reg.exe`/`taskkill.exe`/`powershell.exe` tests on this Linux host. A manual standalone toast
-  using the built-in Windows PowerShell AppUserModelID was confirmed to display on a real Windows
-  laptop, but the full helper `install` → popup → login-startup flow has **not been verified on a
-  real Windows machine** yet until you run the steps below.
+- **Verification status:** Windows popup is tested on real Windows and working. Windows login
+  startup is not tested yet. The Windows adapter is covered by fake
+  `reg.exe`/`taskkill.exe`/`powershell.exe` tests on this Linux host.
 
 PowerShell steps for a real Windows machine (these change your user startup entry only when you
 run `install`; the clone command pulls the pushed `main` branch, so push these changes first or
@@ -592,7 +592,8 @@ node helper/cli.js status
 # Check the per-user Run entry (read-only):
 Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'HypernotificationHelper'
 
-# For login-startup verification: sign out and back in, then send another message.
+# Windows login startup is not tested yet; to verify it later: sign out and back in, then send
+# another message.
 
 # Optional: stop without removing login startup/config/storage
 node helper/cli.js stop
@@ -637,12 +638,14 @@ blocks are logged and do not stop the receiver loop.
 
 | OS | Automated tests on this Linux host | CI on native OS | Real desktop popup | Real login startup install/verify |
 | --- | --- | --- | --- | --- |
-| Linux | Passed (local testnet + fake `notify-send`/`systemctl`) | Not added yet (M10c) | Not verified by this work | Not verified by this work |
-| Windows (native) | Fake adapter tests passed on Linux host | Not added yet (M10c) | Standalone built-in PowerShell AUMID toast confirmed on real Windows; full helper popup flow **not yet verified** | **Not tested on Windows** |
-| macOS | Not implemented yet (M10b) | Not added yet (M10c) | Not implemented | Not implemented |
+| Linux | Passed (local testnet + fake `notify-send`/`systemctl`) | Not added yet (M10c) | **Failed on WSL2** (notification service did not start); **not tested on a real Linux desktop** | Not tested |
+| Windows (native) | Fake adapter tests passed on Linux host | Not added yet (M10c) | **Tested on real Windows; working** | **Not tested yet** |
+| macOS | Not implemented yet (M10b) | Not added yet (M10c) | **Not implemented yet** | **Not implemented yet** |
 
-Do not treat fake tests on this Linux host as proof that the full Windows helper popup or Windows
-login startup flows work. Run the PowerShell steps on Windows to verify them.
+Windows popup is tested on real Windows and working. Windows login startup is not tested yet.
+Linux popup on WSL2 failed (notification service did not start) and has not been tested on a real
+Linux desktop. macOS is not implemented yet. Do not treat fake tests on this Linux host as proof
+of any untested OS flow.
 
 ## Security and limitations
 
@@ -662,9 +665,10 @@ login startup flows work. Run the PowerShell steps on Windows to verify them.
 - The background helper has its own storage and delivery ledger. It does not share storage, IPC,
   or read state with the app, so both may receive the same notification independently. Startup
   registration is only installed when you explicitly run `node helper/cli.js install`; this work
-  did not enable it or change startup settings. The full Windows helper popup and login-startup
-  flow is not yet verified on a real Windows machine (the standalone built-in PowerShell AUMID
-  toast method was confirmed there). Mobile blind-push support is not included yet.
+  did not enable it or change startup settings. Windows popup is tested on real Windows and
+  working; Windows login startup is not tested yet. Linux popup on WSL2 failed (notification
+  service did not start) and has not been tested on a real Linux desktop. macOS is not
+  implemented yet. Mobile blind-push support is not included yet.
 
 ## Tests
 
