@@ -7,9 +7,15 @@ All notable changes to `hypernotification` are documented here.
 ### Verification status
 
 - Windows popup: tested on real Windows, working.
-- Windows login startup: not tested yet.
+- Windows login startup: tested on real Windows, passed (after signing back in, the popup
+  appeared without running `install` again).
+- Windows custom registry identity (`DisplayName` + `IconUri` PNG under
+  `HKCU\Software\Classes\AppUserModelId\<id>`): confirmed in a direct real-Windows test; the user
+  then tested two apps with custom identity on real Windows and it worked, so the full two-app
+  helper flow is verified on real Windows.
 - Linux popup on WSL2: failed (notification service did not start). Not tested on a real Linux
   desktop.
+- Packaged Electron apps: untested.
 - macOS: not implemented yet.
 
 ### Added
@@ -25,8 +31,9 @@ All notable changes to `hypernotification` are documented here.
     notifier, logging warnings/popup failures without stopping, and closing cleanly on
     `SIGINT`/`SIGTERM`.
 - Helper service lifecycle in `helper/service.js` and `helper/cli.js` (Linux adapter):
-  - Commands: `install --key <key> [--types a,b] [--app-storage <path>]`, `stop`, `status`,
-    and `uninstall [--purge]`.
+  - Commands: `install --key <key> [--types a,b] [--app-storage <path>] [--app-id <id>
+    [--app-name <name>] [--icon <png>]]`, `stop [--app-id <id>]`, `status [--app-id <id>]`,
+    and `uninstall [--app-id <id>] [--purge]`.
   - `install` validates config and storage separation before writing anything, writes config
     with mode `0600`, creates helper storage, writes a `systemd --user` unit with quoted absolute
     `ExecStart` arguments and `WantedBy=default.target`, and runs `daemon-reload`, `enable`, then
@@ -49,18 +56,17 @@ All notable changes to `hypernotification` are documented here.
     `%LOCALAPPDATA%\hypernotification-helper\helper.pid`, with
     `HYPERNOTIFICATION_HELPER_HOME` isolation override; no WSL, systemd, or `notify-send`.
   - Shows native Windows popups via WinRT `Windows.UI.Notifications.ToastNotificationManager` /
-    `ToastNotification` and `ToastGeneric` XML from built-in Windows PowerShell 5.1, using the
-    built-in Windows PowerShell AppUserModelID
+    `ToastNotification` and `ToastGeneric` XML from built-in Windows PowerShell 5.1. The legacy
+    default and fallback uses the built-in Windows PowerShell AppUserModelID
     `{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe` with **no
     shortcut creation**. Title/body/icon are passed through environment variables (never command
     arguments), title/body are inserted as XML text nodes so quotes, XML metacharacters,
-    Unicode, and newlines are safe, and no shell is used. Popups display as **"Windows
-    PowerShell"**; a custom app name and icon is future work. The notifier logs its Setting
+    Unicode, and newlines are safe, and no shell is used. The notifier logs its Setting
     (PowerShell command, AppUserModelID, script path), captures and logs PowerShell stderr/errors,
     and reports failures as `NOTIFY_FAILED`; the PowerShell script writes errors to stderr and
-    exits non-zero. The earlier WinForms `NotifyIcon.ShowBalloonTip` and custom shortcut/AUMID
-    toast attempts were rejected after real-Windows tests showed no popup. Windows popup is
-    tested on real Windows and working.
+    exits non-zero. The earlier WinForms `NotifyIcon.ShowBalloonTip` and shortcut/AUMID toast
+    attempts were rejected after real-Windows tests showed no popup. Windows popup is tested on
+    real Windows and working.
   - Registers per-user login startup in
     `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value `HypernotificationHelper` using
     `reg.exe`, enforces the documented 260-character command-line limit
@@ -68,13 +74,38 @@ All notable changes to `hypernotification` are documented here.
     with `taskkill.exe /PID <pid> /T /F`, and supports `install`, `stop`, `status`,
     `uninstall [--purge]` without admin elevation or printing the full key.
   - Windows behavior is covered by fake command-runner/popup tests on the Linux host. Windows
-    popup is tested on real Windows and working. Windows login startup is not tested yet. Linux
+    popup is tested on real Windows and working. Windows login startup is tested on real Windows
+    and passed: after signing back in, the popup appeared without running `install` again. Linux
     popup on WSL2 failed (notification service did not start) and is not tested on a real Linux
     desktop. macOS is not implemented yet.
 - Helper config, notifier, daemon, platform-selection, Windows adapter, and service tests using
   a local testnet, fake notifier, and fake systemctl/reg.exe/taskkill.exe/powershell.exe runners,
   with explicit POSIX path options and platform-aware permission checks so the suite can run on
   Windows; no real popups, systemd services, registry writes, or startup settings are touched.
+- M12 per-app helper identity and isolated instances:
+  - CLI and Node-only `require('hypernotification/helper')` API accept the same
+    `appId`/`appName`/`icon` install options and `appId` for `stop`/`status`/`uninstall`;
+    omitted identity options preserve the legacy helper paths/config/startup/output/popup.
+  - Strict validation (`INVALID_APP_ID`, `INVALID_APP_NAME`, `INVALID_ICON`,
+    `INVALID_CLI_ARGS`) rejects traversal/metacharacters/reserved names/overlong values, unsafe
+    names, and invalid/non-PNG/unreadable/empty/>1 MiB icons before writing files or changing
+    startup; validated PNGs are copied into helper-owned per-app storage.
+  - Per-app isolated config/storage/PID/systemd unit/Run value/icon paths; two apps and the legacy
+    helper coexist without overwriting or cleaning each other; `--purge` scopes to one app.
+  - Windows custom identity writes `DisplayName` and `IconUri` (PNG) under
+    `HKCU\Software\Classes\AppUserModelId\Hypernotification.Helper.<app-id>` via `reg.exe`
+    without a shell, verifies readback (`POPUP_IDENTITY_FAILED` + rollback on failure), sends
+    toasts with that AUMID, and retries once with the built-in PowerShell AUMID with a
+    `POPUP_IDENTITY_FALLBACK` warning on missing identity/icon or script failure. An empty
+    `ToastNotifier.Setting` is not treated as a failure. Linux `notify-send` receives
+    `--app-name`/`--icon` arguments when configured.
+  - Real-Windows verification: the user tested two apps with `--app-id`/`--app-name`/`--icon` on
+    real Windows and it worked; Linux desktop popup, packaged Electron apps, and macOS remain
+    untested/not implemented.
+  - Version remains `0.1.0`; core `src/` and public core API unchanged; no new dependencies.
+- Package `bin` entry `hypernotification-helper` -> `./helper/cli.js` for shorter CLI usage from
+  consuming apps; README adds a "Use in your app" section covering code usage, CLI, startup on
+  app/node_modules moves or updates, and untested packaged Electron behavior.
 - Helper is included in the published package `files` list; version remains `0.1.0`.
 
 ## [0.1.0] - 2026-12-26

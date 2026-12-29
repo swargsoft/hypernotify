@@ -15,7 +15,7 @@ function urgencyFor (priority) {
   return URGENCIES[priority] || URGENCIES.normal
 }
 
-function buildArgs (notification) {
+function buildArgs (notification, identity = {}) {
   const title = notification && typeof notification.title === 'string'
     ? notification.title
     : 'Hypernotification'
@@ -25,14 +25,20 @@ function buildArgs (notification) {
   const body = notification && typeof notification.body === 'string' && notification.body.length > 0
     ? notification.body
     : fallbackBody
-
-  return [
-    '--app-name=' + APP_NAME,
+  const appName = identity && typeof identity.appName === 'string' && identity.appName.length > 0
+    ? identity.appName
+    : APP_NAME
+  const args = ['--app-name=' + appName]
+  if (identity && typeof identity.icon === 'string' && identity.icon.length > 0) {
+    args.push('--icon=' + identity.icon)
+  }
+  args.push(
     '--urgency=' + urgencyFor(notification && notification.priority),
     '--',
     title,
     body
-  ]
+  )
+  return args
 }
 
 function createNotifier (options = {}) {
@@ -40,9 +46,16 @@ function createNotifier (options = {}) {
     ? options.command
     : DEFAULT_COMMAND
   const spawnImpl = typeof options.spawn === 'function' ? options.spawn : spawn
+  const identity = {}
+  if (typeof options.appName === 'string' && options.appName.length > 0) {
+    identity.appName = options.appName
+  }
+  if (typeof options.icon === 'string' && options.icon.length > 0) {
+    identity.icon = options.icon
+  }
 
   async function notify (notification) {
-    const args = buildArgs(notification)
+    const args = buildArgs(notification, identity)
     await new Promise((resolve, reject) => {
       let settled = false
       const finish = (err) => {

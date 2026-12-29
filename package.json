@@ -6,12 +6,19 @@
   "author": "",
   "type": "commonjs",
   "main": "index.js",
+  "bin": {
+    "hypernotification-helper": "./helper/cli.js"
+  },
   "exports": {
     ".": {
       "require": "./index.js",
       "bare": "./index.js",
       "node": "./index.js",
       "default": "./index.js"
+    },
+    "./helper": {
+      "require": "./helper/index.js",
+      "default": "./helper/index.js"
     }
   },
   "files": [

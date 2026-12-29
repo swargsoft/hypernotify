@@ -21,7 +21,14 @@ async function startHelper (rawConfig, options = {}) {
   } else {
     const adapter = options.adapter || getPlatformAdapter(options.platform || process.platform)
     const notifierOptions = options.notifierOptions || {}
+    const identityOptions = {}
+    if (config.appId !== undefined) {
+      identityOptions.appId = config.appId
+      if (config.appName !== undefined) identityOptions.appName = config.appName
+      if (config.icon !== undefined) identityOptions.icon = config.icon
+    }
     const defaultNotifier = adapter.createNotifier({
+      ...identityOptions,
       ...notifierOptions,
       logger: notifierOptions.logger || logger
     })

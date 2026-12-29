@@ -6,15 +6,22 @@ const path = require('node:path')
 const { execFile } = require('node:child_process')
 const { createError } = require('../src/errors')
 const { validateHelperConfig, loadHelperConfig } = require('./config')
+const {
+  validateAppId,
+  validateIdentityInput,
+  validateIconFile,
+  isCustomIdentity
+} = require('./identity')
 
 const SERVICE_NAME = 'hypernotification-helper'
 const UNIT_NAME = SERVICE_NAME + '.service'
 const DEFAULT_DAEMON_PATH = path.resolve(__dirname, 'daemon.js')
-const INSTALL_FIELDS = new Set(['key', 'types', 'appStorage'])
+const INSTALL_FIELDS = new Set(['key', 'types', 'appStorage', 'appId', 'appName', 'icon'])
 const CONTROL_CHARS = /[\x00-\x1f\x7f]/
 
 function resolveHelperPaths (options = {}) {
   const env = options.env || process.env
+  const appId = options.appId !== undefined ? validateAppId(options.appId) : undefined
   let home
   let configHome
   let dataHome
@@ -33,20 +40,26 @@ function resolveHelperPaths (options = {}) {
       : path.join(home, '.local', 'share')
   }
 
-  const configDir = path.join(configHome, SERVICE_NAME)
-  const dataDir = path.join(dataHome, SERVICE_NAME)
+  const baseConfigDir = path.join(configHome, SERVICE_NAME)
+  const baseDataDir = path.join(dataHome, SERVICE_NAME)
+  const configDir = appId ? path.join(baseConfigDir, 'apps', appId) : baseConfigDir
+  const dataDir = appId ? path.join(baseDataDir, 'apps', appId) : baseDataDir
   const systemdUserDir = path.join(configHome, 'systemd', 'user')
+  const unitName = appId ? SERVICE_NAME + '-' + appId + '.service' : UNIT_NAME
 
   return {
     home,
     configHome,
     dataHome,
+    appId: appId || null,
     configDir,
     configPath: path.join(configDir, 'config.json'),
     dataDir,
     storage: path.join(dataDir, 'receiver'),
+    iconPath: path.join(dataDir, 'icon.png'),
     systemdUserDir,
-    unitPath: path.join(systemdUserDir, UNIT_NAME)
+    unitName,
+    unitPath: path.join(systemdUserDir, unitName)
   }
 }
 
@@ -141,6 +154,20 @@ async function writeFileMode (filePath, data, mode) {
   await fs.chmod(filePath, mode)
 }
 
+async function writeBinaryFileMode (filePath, data, mode) {
+  await fs.writeFile(filePath, data, { mode })
+  await fs.chmod(filePath, mode)
+}
+
+async function loadConfigIfPresent (filePath) {
+  try {
+    return await loadHelperConfig(filePath)
+  } catch (err) {
+    if (err && err.code === 'HELPER_CONFIG_NOT_FOUND') return null
+    return null
+  }
+}
+
 async function runSystemctlChecked (args, runSystemctl) {
   let result
   try {
@@ -185,11 +212,18 @@ function readInstallInput (input) {
 
 async function installHelper (input, options = {}) {
   const env = options.env || process.env
-  const paths = options.paths || resolveHelperPaths({ env })
+  const installInput = readInstallInput(input)
+  const identity = validateIdentityInput(installInput, { pathApi: path })
+  const iconBuffer = identity.iconSource !== undefined
+    ? await validateIconFile(identity.iconSource, { pathApi: path })
+    : null
+  const paths = options.paths || resolveHelperPaths({ env, appId: identity.appId })
   const runSystemctl = options.runSystemctl || createSystemctlRunner({ env })
   const nodePath = options.nodePath || process.execPath
   const daemonPath = options.daemonPath || DEFAULT_DAEMON_PATH
-  const installInput = readInstallInput(input)
+  const unitName = paths.unitName || UNIT_NAME
+  const iconPath = paths.iconPath || path.join(paths.dataDir || path.dirname(paths.storage), 'icon.png')
+  const previousConfig = await loadConfigIfPresent(paths.configPath)
 
   const rawConfig = {
     v: 1,
@@ -202,6 +236,9 @@ async function installHelper (input, options = {}) {
   if (Object.prototype.hasOwnProperty.call(installInput, 'appStorage') && installInput.appStorage !== undefined) {
     rawConfig.appStorage = installInput.appStorage
   }
+  if (identity.appId !== undefined) rawConfig.appId = identity.appId
+  if (identity.appName !== undefined) rawConfig.appName = identity.appName
+  if (iconBuffer !== null) rawConfig.icon = iconPath
 
   const config = validateHelperConfig(rawConfig)
   const unitText = buildServiceUnit({ nodePath, daemonPath, configPath: paths.configPath })
@@ -210,15 +247,20 @@ async function installHelper (input, options = {}) {
   await fs.mkdir(paths.configDir, { recursive: true, mode: 0o700 })
   await fs.mkdir(config.storage, { recursive: true, mode: 0o700 })
   await fs.mkdir(paths.systemdUserDir, { recursive: true, mode: 0o755 })
+  if (iconBuffer !== null) await writeBinaryFileMode(iconPath, iconBuffer, 0o600)
 
   await writeFileMode(paths.configPath, JSON.stringify(config, null, 2) + '\n', 0o600)
   await writeFileMode(paths.unitPath, unitText, 0o644)
 
   await runSystemctlChecked(['--user', 'daemon-reload'], runSystemctl)
-  await runSystemctlChecked(['--user', 'enable', UNIT_NAME], runSystemctl)
-  await runSystemctlChecked(['--user', unitExisted ? 'restart' : 'start', UNIT_NAME], runSystemctl)
+  await runSystemctlChecked(['--user', 'enable', unitName], runSystemctl)
+  await runSystemctlChecked(['--user', unitExisted ? 'restart' : 'start', unitName], runSystemctl)
 
-  return {
+  if (identity.appId !== undefined && iconBuffer === null && previousConfig && previousConfig.icon) {
+    await fs.rm(iconPath, { force: true })
+  }
+
+  const result = {
     ok: true,
     service: SERVICE_NAME,
     keySummary: summarizeKey(config.key),
@@ -228,12 +270,20 @@ async function installHelper (input, options = {}) {
     configPath: paths.configPath,
     unitPath: paths.unitPath
   }
+  if (identity.appId !== undefined) {
+    result.appId = config.appId
+    result.appName = config.appName !== undefined ? config.appName : null
+    result.identity = isCustomIdentity(config) ? 'custom' : 'fallback'
+  }
+  return result
 }
 
 async function stopHelper (options = {}) {
   const env = options.env || process.env
-  const paths = options.paths || resolveHelperPaths({ env })
+  const appId = options.appId !== undefined ? validateAppId(options.appId) : undefined
+  const paths = options.paths || resolveHelperPaths({ env, appId })
   const runSystemctl = options.runSystemctl || createSystemctlRunner({ env })
+  const unitName = paths.unitName || UNIT_NAME
   const installed = await pathExists(paths.unitPath)
 
   if (!installed) {
@@ -246,7 +296,7 @@ async function stopHelper (options = {}) {
     }
   }
 
-  await runSystemctlChecked(['--user', 'stop', UNIT_NAME], runSystemctl)
+  await runSystemctlChecked(['--user', 'stop', unitName], runSystemctl)
   return {
     stopped: true,
     state: 'inactive',
@@ -258,15 +308,17 @@ async function stopHelper (options = {}) {
 
 async function getHelperStatus (options = {}) {
   const env = options.env || process.env
-  const paths = options.paths || resolveHelperPaths({ env })
+  const appId = options.appId !== undefined ? validateAppId(options.appId) : undefined
+  const paths = options.paths || resolveHelperPaths({ env, appId })
   const runSystemctl = options.runSystemctl || createSystemctlRunner({ env })
+  const unitName = paths.unitName || UNIT_NAME
   const installed = await pathExists(paths.unitPath)
   let state = 'not-installed'
 
   if (installed) {
     let result = null
     try {
-      result = await runSystemctl(['--user', 'is-active', UNIT_NAME])
+      result = await runSystemctl(['--user', 'is-active', unitName])
     } catch {
       result = null
     }
@@ -289,7 +341,7 @@ async function getHelperStatus (options = {}) {
     }
   }
 
-  return {
+  const result = {
     state,
     installed,
     keySummary: config ? summarizeKey(config.key) : null,
@@ -300,6 +352,12 @@ async function getHelperStatus (options = {}) {
     unitPath: paths.unitPath,
     configStatus
   }
+  if (appId !== undefined || (config && config.appId !== undefined)) {
+    result.appId = appId !== undefined ? appId : config.appId
+    result.appName = config && config.appName !== undefined ? config.appName : null
+    result.identity = isCustomIdentity(config) ? 'custom' : 'fallback'
+  }
+  return result
 }
 
 async function removeFileIfExists (filePath) {
@@ -310,8 +368,10 @@ async function removeFileIfExists (filePath) {
 
 async function uninstallHelper (options = {}) {
   const env = options.env || process.env
-  const paths = options.paths || resolveHelperPaths({ env })
+  const appId = options.appId !== undefined ? validateAppId(options.appId) : undefined
+  const paths = options.paths || resolveHelperPaths({ env, appId })
   const runSystemctl = options.runSystemctl || createSystemctlRunner({ env })
+  const unitName = paths.unitName || UNIT_NAME
   const purge = options.purge === true
 
   let config = null
@@ -327,30 +387,37 @@ async function uninstallHelper (options = {}) {
   const unitExisted = await pathExists(paths.unitPath)
 
   if (unitExisted) {
-    await tryRunSystemctl(['--user', 'stop', UNIT_NAME], runSystemctl)
-    await tryRunSystemctl(['--user', 'disable', UNIT_NAME], runSystemctl)
+    await tryRunSystemctl(['--user', 'stop', unitName], runSystemctl)
+    await tryRunSystemctl(['--user', 'disable', unitName], runSystemctl)
     await fs.rm(paths.unitPath, { force: true })
     await tryRunSystemctl(['--user', 'daemon-reload'], runSystemctl)
   }
 
   const removedConfig = await removeFileIfExists(paths.configPath)
+  let removedIcon = false
+  if (appId !== undefined && paths.iconPath) {
+    removedIcon = await removeFileIfExists(paths.iconPath)
+  }
   let purgedStorage = false
   if (purge) {
     purgedStorage = await pathExists(storagePath)
     await fs.rm(storagePath, { recursive: true, force: true })
   }
 
-  return {
+  const result = {
     ok: true,
     service: SERVICE_NAME,
     removedUnit: unitExisted,
     removedConfig,
+    removedIcon,
     purgedStorage,
     storagePreserved: !purge,
     storage: storagePath,
     configPath: paths.configPath,
     unitPath: paths.unitPath
   }
+  if (appId !== undefined) result.appId = appId
+  return result
 }
 
 module.exports = {

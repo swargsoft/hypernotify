@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 'use strict'
 
 const { createError } = require('../src/errors')
@@ -6,9 +7,10 @@ const { getPlatformAdapter } = require('./platform')
 const USAGE = [
   'Usage:',
   '  node helper/cli.js install --key <64-char-sender-key> [--types type1,type2] [--app-storage <path>]',
-  '  node helper/cli.js stop',
-  '  node helper/cli.js status',
-  '  node helper/cli.js uninstall [--purge]',
+  '    [--app-id <id> [--app-name <name>] [--icon <absolute-png-path>]]',
+  '  node helper/cli.js stop [--app-id <id>]',
+  '  node helper/cli.js status [--app-id <id>]',
+  '  node helper/cli.js uninstall [--app-id <id>] [--purge]',
   '  node helper/cli.js help'
 ].join('\n')
 
@@ -47,7 +49,11 @@ function parseCliArgs (argv) {
     let key = null
     let types = null
     let appStorage = null
+    let appId = null
+    let appName = null
+    let icon = null
     const seen = new Set()
+    const allowed = new Set(['--key', '--types', '--app-storage', '--app-id', '--app-name', '--icon'])
 
     for (let i = 1; i < argv.length; i++) {
       const arg = argv[i]
@@ -59,7 +65,7 @@ function parseCliArgs (argv) {
       const flag = eq === -1 ? arg : arg.slice(0, eq)
       const inlineValue = eq === -1 ? null : arg.slice(eq + 1)
 
-      if (flag !== '--key' && flag !== '--types' && flag !== '--app-storage') {
+      if (!allowed.has(flag)) {
         throw createError('INVALID_CLI_ARGS', 'unknown install option: ' + flag)
       }
       if (seen.has(flag)) {
@@ -71,40 +77,83 @@ function parseCliArgs (argv) {
       i = taken.nextIndex
       if (flag === '--key') key = taken.value
       else if (flag === '--types') types = parseTypesList(taken.value)
-      else appStorage = taken.value
+      else if (flag === '--app-storage') appStorage = taken.value
+      else if (flag === '--app-id') appId = taken.value
+      else if (flag === '--app-name') appName = taken.value
+      else icon = taken.value
     }
 
     if (key === null || key.length === 0) {
       throw createError('INVALID_CLI_ARGS', 'install requires --key')
     }
+    if (appId === null && (appName !== null || icon !== null)) {
+      throw createError('INVALID_CLI_ARGS', '--app-name and --icon require --app-id')
+    }
 
-    return {
+    const result = {
       command: 'install',
       key,
       types: types === null ? null : types,
       appStorage
     }
+    if (appId !== null) result.appId = appId
+    if (appName !== null) result.appName = appName
+    if (icon !== null) result.icon = icon
+    return result
   }
 
   if (command === 'stop' || command === 'status') {
-    if (argv.length !== 1) {
-      throw createError('INVALID_CLI_ARGS', command + ' does not accept arguments')
+    let appId = null
+    for (let i = 1; i < argv.length; i++) {
+      const arg = argv[i]
+      if (typeof arg !== 'string' || !arg.startsWith('--')) {
+        throw createError('INVALID_CLI_ARGS', command + ' does not accept argument: ' + arg)
+      }
+      const eq = arg.indexOf('=')
+      const flag = eq === -1 ? arg : arg.slice(0, eq)
+      const inlineValue = eq === -1 ? null : arg.slice(eq + 1)
+      if (flag !== '--app-id') {
+        throw createError('INVALID_CLI_ARGS', 'unknown ' + command + ' option: ' + flag)
+      }
+      if (appId !== null) {
+        throw createError('INVALID_CLI_ARGS', 'duplicate ' + command + ' option: --app-id')
+      }
+      const taken = takeValue(argv, i, inlineValue, flag)
+      i = taken.nextIndex
+      appId = taken.value
     }
-    return { command }
+    const result = { command }
+    if (appId !== null) result.appId = appId
+    return result
   }
 
   if (command === 'uninstall') {
     let purge = false
+    let appId = null
     for (let i = 1; i < argv.length; i++) {
       const arg = argv[i]
-      if (arg === '--purge') {
+      if (typeof arg !== 'string' || !arg.startsWith('--')) {
+        throw createError('INVALID_CLI_ARGS', 'unexpected argument for uninstall: ' + arg)
+      }
+      const eq = arg.indexOf('=')
+      const flag = eq === -1 ? arg : arg.slice(0, eq)
+      const inlineValue = eq === -1 ? null : arg.slice(eq + 1)
+      if (flag === '--purge') {
+        if (inlineValue !== null) throw createError('INVALID_CLI_ARGS', '--purge does not accept a value')
         if (purge) throw createError('INVALID_CLI_ARGS', 'duplicate option: --purge')
         purge = true
+      } else if (flag === '--app-id') {
+        if (appId !== null) throw createError('INVALID_CLI_ARGS', 'duplicate option: --app-id')
+        const taken = takeValue(argv, i, inlineValue, flag)
+        i = taken.nextIndex
+        appId = taken.value
       } else {
         throw createError('INVALID_CLI_ARGS', 'unknown uninstall option: ' + arg)
       }
     }
-    return { command: 'uninstall', purge }
+    const result = { command: 'uninstall', purge }
+    if (appId !== null) result.appId = appId
+    return result
   }
 
   throw createError('INVALID_CLI_ARGS', 'unknown helper command: ' + command)
@@ -151,8 +200,16 @@ async function runCli (argv, options = {}) {
     const input = { key: parsed.key }
     if (parsed.types !== null) input.types = parsed.types
     if (parsed.appStorage !== null) input.appStorage = parsed.appStorage
+    if (parsed.appId !== undefined) input.appId = parsed.appId
+    if (parsed.appName !== undefined) input.appName = parsed.appName
+    if (parsed.icon !== undefined) input.icon = parsed.icon
     const result = await adapter.installHelper(input, shared)
     stdout('Installed hypernotification helper.')
+    if (result.appId !== undefined) {
+      stdout('app: ' + result.appId)
+      if (result.appName !== null && result.appName !== undefined) stdout('app name: ' + result.appName)
+      if (result.identity !== undefined) stdout('identity: ' + result.identity)
+    }
     stdout('config: ' + result.configPath)
     stdout('storage: ' + result.storage)
     printStartup(stdout, result)
@@ -160,15 +217,20 @@ async function runCli (argv, options = {}) {
   }
 
   if (parsed.command === 'stop') {
-    const result = await adapter.stopHelper(shared)
+    const stopOptions = parsed.appId !== undefined ? { ...shared, appId: parsed.appId } : shared
+    const result = await adapter.stopHelper(stopOptions)
     if (result.stopped) stdout('Helper service stopped.')
     else stdout('Helper service is not installed.')
     return result
   }
 
   if (parsed.command === 'status') {
-    const result = await adapter.getHelperStatus(shared)
+    const statusOptions = parsed.appId !== undefined ? { ...shared, appId: parsed.appId } : shared
+    const result = await adapter.getHelperStatus(statusOptions)
     stdout('state: ' + result.state)
+    if (result.appId !== undefined) stdout('app: ' + result.appId)
+    if (result.appName !== null && result.appName !== undefined) stdout('app name: ' + result.appName)
+    if (result.identity !== undefined) stdout('identity: ' + result.identity)
     if (result.keySummary !== null) stdout('key: ' + result.keySummary)
     if (result.types !== null) {
       stdout('types: ' + (result.types.length === 0 ? '(none)' : result.types.join(',')))
@@ -180,7 +242,9 @@ async function runCli (argv, options = {}) {
   }
 
   if (parsed.command === 'uninstall') {
-    const result = await adapter.uninstallHelper({ ...shared, purge: parsed.purge })
+    const uninstallOptions = { ...shared, purge: parsed.purge }
+    if (parsed.appId !== undefined) uninstallOptions.appId = parsed.appId
+    const result = await adapter.uninstallHelper(uninstallOptions)
     const removedStartup = Boolean(result.removedUnit || result.removedStartup)
     if (removedStartup || result.removedConfig || result.purgedStorage) {
       stdout('Uninstalled hypernotification helper.')

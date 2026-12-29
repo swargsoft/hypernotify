@@ -4,10 +4,11 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const { validateType } = require('../src/format')
 const { createError } = require('../src/errors')
+const { validateIdentityConfig } = require('./identity')
 
 const CONFIG_VERSION = 1
 const MAX_TYPES = 128
-const ALLOWED_FIELDS = new Set(['v', 'key', 'types', 'storage', 'appStorage'])
+const ALLOWED_FIELDS = new Set(['v', 'key', 'types', 'storage', 'appStorage', 'appId', 'appName', 'icon'])
 
 function isPlainObject (value) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
@@ -120,6 +121,7 @@ function validateHelperConfig (input, options = {}) {
   }
 
   const storage = assertDistinctStorage(input.storage, input.appStorage, context)
+  const identity = validateIdentityConfig(input, context)
   const config = {
     v: CONFIG_VERSION,
     key: input.key.toLowerCase(),
@@ -132,6 +134,9 @@ function validateHelperConfig (input, options = {}) {
   if (storage.appStorage !== undefined) {
     config.appStorage = storage.appStorage
   }
+  if (identity.appId !== undefined) config.appId = identity.appId
+  if (identity.appName !== undefined) config.appName = identity.appName
+  if (identity.icon !== undefined) config.icon = identity.icon
 
   return config
 }

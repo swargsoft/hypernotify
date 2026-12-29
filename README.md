@@ -483,16 +483,17 @@ planned (M10b, not implemented yet).
 #### Service commands (same on Linux and Windows)
 
 ```sh
-node helper/cli.js install --key <64-char-sender-key> [--types type1,type2] [--app-storage <path>]
-node helper/cli.js stop
-node helper/cli.js status
-node helper/cli.js uninstall [--purge]
+node helper/cli.js install --key <64-char-sender-key> [--types type1,type2] [--app-storage <path>] \
+  [--app-id <id> [--app-name <name>] [--icon <absolute-png-path>]]
+node helper/cli.js stop [--app-id <id>]
+node helper/cli.js status [--app-id <id>]
+node helper/cli.js uninstall [--app-id <id>] [--purge]
 ```
 
 - `install` requires a 64-character sender key. `--types` takes a comma-separated list; omit it
   to receive all types. `--app-storage` optionally guards against overlapping app/helper storage.
-- `install` validates the key/types/config and storage separation **before writing any file or
-  changing startup**. Equal, nested, or reverse-nested helper/app storage is rejected with
+- `install` validates the key/types/config, identity, and storage separation **before writing any
+  file or changing startup**. Equal, nested, or reverse-nested helper/app storage is rejected with
   `HELPER_STORAGE_CONFLICT`.
 - `stop` stops the running helper without deleting config, startup registration, or storage.
   `status` reports `active`, `inactive`, or `not-installed` and shows a shortened key summary and
@@ -501,6 +502,82 @@ node helper/cli.js uninstall [--purge]
 - Config files are written with mode `0600` on POSIX and restrictive per-user permissions on
   Windows (best effort). `HYPERNOTIFICATION_HELPER_HOME` overrides path resolution for isolated
   tests.
+- **Omitted identity options keep the original single helper exactly as before:** no `--app-id`,
+  `--app-name`, or `--icon` means the legacy paths, config, startup entry, PID, output, and popup
+  behavior are unchanged.
+
+#### Per-app helper identity (M12)
+
+Multiple apps can each run their own isolated helper instance on the same machine by passing a
+validated `--app-id`. `--app-name` (display name) and `--icon` (absolute local PNG path) are
+optional branding options and require `--app-id`; a named app without branding stays isolated but
+uses the fallback popup identity. Without `--app-id`, `stop`/`status`/`uninstall` operate only on
+the legacy helper; with `--app-id`, they operate only on that named app.
+
+The same options are available from Node code (`require('hypernotification/helper')`, Node-only;
+core `require('hypernotification')` does not load helper code):
+
+```js
+const helper = require('hypernotification/helper')
+
+await helper.install({
+  key: senderKey,
+  types: ['message'],
+  appId: 'my-app',
+  appName: 'My App',
+  icon: '/absolute/path/to/my-app-icon.png'
+})
+await helper.status({ appId: 'my-app' })
+await helper.stop({ appId: 'my-app' })
+await helper.uninstall({ appId: 'my-app', purge: false })
+```
+
+Validation (stable errors; no files/startup/process changes on failure):
+
+- `--app-id` (`INVALID_APP_ID`): 1–64 characters, lowercase ASCII `[a-z0-9-]`, starts/ends with
+  `[a-z0-9]`. Dots, underscores, uppercase, spaces, path separators, control characters, Windows
+  device names (`con`, `prn`, `aux`, `nul`, `com1`–`com9`, `lpt1`–`lpt9`), and `default` are
+  rejected.
+- `--app-name` (`INVALID_APP_NAME`): non-empty UTF-8 display name, at most 64 UTF-8 bytes, no
+  leading/trailing whitespace, no control/line-break/bidi characters, no path separators or
+  Windows filename-reserved characters, no trailing dot/space, and not a reserved device name.
+- `--icon` (`INVALID_ICON`): absolute local `.png` path (no URLs, relative paths, directories, or
+  control/NUL characters), readable, non-empty, valid PNG magic bytes, at most 1 MiB. The validated
+  PNG is copied into helper-owned per-app storage before use; the config stores the copied path.
+- CLI missing/duplicate flags and `--app-name`/`--icon` without `--app-id` fail with
+  `INVALID_CLI_ARGS`.
+
+Each named app gets its own config, storage, PID (where applicable), startup entry/unit, and icon:
+
+- Linux: config `$XDG_CONFIG_HOME/hypernotification-helper/apps/<app-id>/config.json`; storage
+  `$XDG_DATA_HOME/hypernotification-helper/apps/<app-id>/receiver`; copied icon
+  `$XDG_DATA_HOME/hypernotification-helper/apps/<app-id>/icon.png`; systemd user unit
+  `$XDG_CONFIG_HOME/systemd/user/hypernotification-helper-<app-id>.service`. `notify-send`
+  receives `--app-name=<app-name>` and `--icon=<copied-path>` when configured, as argument arrays
+  without a shell.
+- Windows: config `%APPDATA%\hypernotification-helper\apps\<app-id>\config.json`; storage
+  `%LOCALAPPDATA%\hypernotification-helper\apps\<app-id>\receiver`; PID
+  `%LOCALAPPDATA%\hypernotification-helper\apps\<app-id>\helper.pid`; copied icon
+  `%LOCALAPPDATA%\hypernotification-helper\apps\<app-id>\icon.png`; Run value
+  `HypernotificationHelper-<app-id>` (legacy value remains `HypernotificationHelper`). Custom
+  identity registers the per-app AUMID `Hypernotification.Helper.<app-id>` under
+  `HKCU\Software\Classes\AppUserModelId\Hypernotification.Helper.<app-id>` with `DisplayName`
+  and/or `IconUri` (the copied PNG path) via `reg.exe` argument arrays (no shell), verifies the
+  values by readback, and uses `CreateToastNotifier(<aumid>)`. No Start-menu shortcut is created.
+  If custom identity registration fails, install rolls back and reports `POPUP_IDENTITY_FAILED`.
+  At notification time, a missing identity key/icon or a failing custom toast retries once with
+  the built-in Windows PowerShell AUMID and logs `POPUP_IDENTITY_FALLBACK` without stopping the
+  daemon; an empty `ToastNotifier.Setting` is not treated as a failure. Uninstall/reinstall removes
+  only that app's config, PID, Run value, identity registry key, copied icon, and (with `--purge`)
+  storage; other apps and the legacy helper are untouched.
+- macOS is not implemented yet (M10b); its planned contract is per-app paths and a unique
+  LaunchAgent label per app id.
+
+Windows registry identity (`DisplayName` + `IconUri` PNG) was confirmed in a direct real-Windows
+test to display the custom name/icon on a toast. The user then tested two apps with custom identity
+on real Windows using the PowerShell steps below and it worked; the full two-app helper flow is
+verified on real Windows. Linux popup testing remains unverified on a real desktop (WSL2 failed
+because the notification service did not start).
 
 #### Linux behavior
 
@@ -537,19 +614,21 @@ The helper runs as a native Windows Node process. It does not use WSL, `systemd`
     `HypernotificationHelper`
 - **Popups:** native Windows WinRT toast via
   `Windows.UI.Notifications.ToastNotificationManager` / `ToastNotification` with `ToastGeneric`
-  XML, invoked from built-in Windows PowerShell 5.1 (`powershell.exe`) without a shell. It uses
-  the built-in Windows PowerShell AppUserModelID
-  `{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe` and does **not**
-  create any shortcut. Notification title/body are passed through environment variables, not
+  XML, invoked from built-in Windows PowerShell 5.1 (`powershell.exe`) without a shell. The
+  legacy/default identity and fallback is the built-in Windows PowerShell AppUserModelID
+  `{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe`, and no
+  shortcut is created. Notification title/body are passed through environment variables, not
   interpolated into command arguments, and inserted as XML text nodes so quotes, `<`, `&`,
-  Unicode, and newlines are safe. Title/body fallback matches Linux behavior. Popups display as
-  **"Windows PowerShell"**; a custom app name and icon is future work.
+  Unicode, and newlines are safe. Title/body fallback matches Linux behavior. Named apps with
+  branding use the confirmed registry identity described above (DisplayName + IconUri PNG) and
+  fall back to the built-in PowerShell identity on failure.
 - **Logging:** the Windows notifier logs its Setting (PowerShell command, AppUserModelID, script
   path) and captures PowerShell stderr/failures. The PowerShell script writes errors to stderr
   and exits non-zero; failures are reported as `NOTIFY_FAILED`, logged, and do not stop the
-  daemon. The legacy WinForms `NotifyIcon.ShowBalloonTip` path and a custom shortcut/AUMID toast
-  both ran without error but showed no popup in real-Windows tests, so they were replaced by the
-  built-in PowerShell AppUserModelID toast method.
+  daemon. Custom identity failures log `POPUP_IDENTITY_FALLBACK` and retry with the built-in
+  PowerShell identity. The legacy WinForms `NotifyIcon.ShowBalloonTip` path and the earlier
+  shortcut/AUMID toast attempts were rejected after real-Windows tests showed no popup; the
+  confirmed custom identity method is registry-based, not shortcut-based.
 - **Login startup:** per-user `HKCU\...\Run` value containing the quoted absolute `node`,
   `helper/daemon.js`, and config paths. Windows documents a 260-character command-line limit for
   this value; `install` fails with `STARTUP_COMMAND_TOO_LONG` instead of writing an overlong
@@ -558,7 +637,10 @@ The helper runs as a native Windows Node process. It does not use WSL, `systemd`
   uses `taskkill.exe /PID <pid> /T /F` and removes the PID file; `uninstall` also deletes the
   `Run` value and config.
 - **Verification status:** Windows popup is tested on real Windows and working. Windows login
-  startup is not tested yet. The Windows adapter is covered by fake
+  startup is tested on real Windows and passed: after signing back in, the popup appeared without
+  running `install` again. Registry-based custom name/icon was confirmed in a direct real-Windows
+  test; the user tested two apps with custom identity on real Windows and it worked, so the full
+  per-app helper flow is verified on real Windows. The Windows adapter is also covered by fake
   `reg.exe`/`taskkill.exe`/`powershell.exe` tests on this Linux host.
 
 PowerShell steps for a real Windows machine (these change your user startup entry only when you
@@ -588,12 +670,13 @@ node helper/cli.js install --key $senderKey --types message
 node helper/cli.js status
 
 # In the sender window, type a message and press Enter; confirm a Windows toast appears
-# (it is shown as "Windows PowerShell").
+# (legacy no-app-id installs are shown as "Windows PowerShell"; use --app-id/--app-name/--icon
+# to test named apps with custom registry identity).
 # Check the per-user Run entry (read-only):
 Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'HypernotificationHelper'
 
-# Windows login startup is not tested yet; to verify it later: sign out and back in, then send
-# another message.
+# Windows login startup is tested on real Windows and passed: after signing back in, the popup
+# appeared without running install again.
 
 # Optional: stop without removing login startup/config/storage
 node helper/cli.js stop
@@ -604,6 +687,61 @@ node helper/cli.js uninstall
 # node helper/cli.js uninstall --purge
 
 node helper/cli.js status
+```
+
+PowerShell steps to test two isolated named apps on real Windows (these call `install` and create
+per-user startup entries/registry values for `app-a` and `app-b` only; they do not touch the legacy
+helper):
+
+```powershell
+# Use your local copy of this branch and install dependencies if needed
+cd <path-to-hypernotification>
+npm ci
+
+# Create two small test PNG icons in TEMP (no repo files changed)
+Add-Type -AssemblyName System.Drawing
+function New-TestPng ([string]$path, [System.Drawing.Color]$color) {
+  $bmp = [System.Drawing.Bitmap]::new(64, 64)
+  $graphics = [System.Drawing.Graphics]::FromImage($bmp)
+  $graphics.Clear($color)
+  $graphics.Dispose()
+  $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+  $bmp.Dispose()
+}
+$iconA = Join-Path $env:TEMP 'hypernotification-app-a.png'
+$iconB = Join-Path $env:TEMP 'hypernotification-app-b.png'
+New-TestPng $iconA ([System.Drawing.Color]::FromArgb(255, 32, 120, 220))
+New-TestPng $iconB ([System.Drawing.Color]::FromArgb(255, 220, 90, 32))
+
+# In two separate PowerShell windows, start one sender per app with SEPARATE storage,
+# then copy the 64-character "Sender key:" each prints:
+#   $env:HYPERNOTIFICATION_STORAGE = Join-Path $env:TEMP 'hypernotification-sender-a'
+#   node examples/sender.js
+#   (and 'hypernotification-sender-b' in the second window)
+$keyA = '<64-char-sender-key-from-sender-A>'
+$keyB = '<64-char-sender-key-from-sender-B>'
+
+# Install both isolated helpers (no admin elevation required)
+node helper/cli.js install --key $keyA --app-id app-a --app-name 'App A' --icon $iconA
+node helper/cli.js install --key $keyB --app-id app-b --app-name 'App B' --icon $iconB
+node helper/cli.js status --app-id app-a
+node helper/cli.js status --app-id app-b
+
+# Inspect only these two apps' identity/startup entries (read-only)
+Get-ItemProperty 'HKCU:\Software\Classes\AppUserModelId\Hypernotification.Helper.app-a' | Select-Object DisplayName, IconUri
+Get-ItemProperty 'HKCU:\Software\Classes\AppUserModelId\Hypernotification.Helper.app-b' | Select-Object DisplayName, IconUri
+Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' | Select-Object HypernotificationHelper-app-a, HypernotificationHelper-app-b
+
+# Type a message in each sender window and press Enter. Each toast should show
+# its own app name ("App A" / "App B") and icon. If a custom identity is missing
+# or fails, the helper logs POPUP_IDENTITY_FALLBACK and retries with the built-in
+# "Windows PowerShell" identity.
+
+# Clean up only these two apps; the legacy helper (if any) is untouched
+node helper/cli.js stop --app-id app-a
+node helper/cli.js uninstall --app-id app-a --purge
+node helper/cli.js stop --app-id app-b
+node helper/cli.js uninstall --app-id app-b --purge
 ```
 
 #### Manual run without startup registration
@@ -634,18 +772,155 @@ a copy must be online). Stop with `Ctrl+C` or `SIGTERM` (PowerShell: `Ctrl+C`). 
 the default public Hyperswarm DHT; tests inject a local testnet DHT. Popup failures and malformed
 blocks are logged and do not stop the receiver loop.
 
-#### Tested vs. not tested (as of M10a)
+#### Tested vs. not tested (as of M12)
 
 | OS | Automated tests on this Linux host | CI on native OS | Real desktop popup | Real login startup install/verify |
 | --- | --- | --- | --- | --- |
-| Linux | Passed (local testnet + fake `notify-send`/`systemctl`) | Not added yet (M10c) | **Failed on WSL2** (notification service did not start); **not tested on a real Linux desktop** | Not tested |
-| Windows (native) | Fake adapter tests passed on Linux host | Not added yet (M10c) | **Tested on real Windows; working** | **Not tested yet** |
+| Linux | Passed (local testnet + fake `notify-send`/`systemctl`), including M12 per-app identity/allocation tests | Not added yet (M10c) | **Failed on WSL2** (notification service did not start); **not tested on a real Linux desktop** | Not tested |
+| Windows (native) | Fake adapter tests passed on Linux host, including M12 registry identity/fallback/isolation tests | Not added yet (M10c) | **Legacy popup tested on real Windows; working.** **Custom registry DisplayName/IconUri confirmed in a direct real-Windows test; two-app custom helper flow tested by the user on real Windows and worked** | **Tested on real Windows; passed** (after signing back in, popup appeared without running `install` again) |
 | macOS | Not implemented yet (M10b) | Not added yet (M10c) | **Not implemented yet** | **Not implemented yet** |
 
-Windows popup is tested on real Windows and working. Windows login startup is not tested yet.
-Linux popup on WSL2 failed (notification service did not start) and has not been tested on a real
-Linux desktop. macOS is not implemented yet. Do not treat fake tests on this Linux host as proof
-of any untested OS flow.
+Windows popup is tested on real Windows and working. Windows login startup is tested on real
+Windows and passed: after signing back in, the popup appeared without running `install` again.
+Windows custom registry identity (`DisplayName` + `IconUri` PNG) was confirmed in a direct
+real-Windows test; the user tested two apps with custom identity on real Windows and it worked, so
+the full two-app helper flow is verified on real Windows. Linux popup on WSL2 failed (notification
+service did not start) and has not been tested on a real Linux desktop. Packaged Electron apps are
+untested. macOS is not implemented yet. Do not treat fake tests on this Linux host as proof of any
+untested OS flow.
+
+## Use in your app
+
+Install the dependency with `npm install hypernotification`. Your app creates the sender (see the
+[sender example](#sender)) and passes its 64-character hex `sender.key` to the helper. Installing
+the helper creates a per-user login startup entry and starts a background receiver immediately, so
+only call `install` when that is what your app wants; uninstall it when your app is removed.
+
+### Set app-id, name, and icon from code
+
+`require('hypernotification/helper')` is **Node-only** (it uses `node:fs`, `node:path`, `node:os`,
+and `node:child_process`), so call it from your Node or Electron main process — not from Bare, a
+browser bundle, or a renderer without IPC. The core package `require('hypernotification')` does
+not load helper code.
+
+```js
+const path = require('node:path')
+const helper = require('hypernotification/helper')
+
+async function installMyApp (senderKey) {
+  // senderKey: 64-character hex key from your sender (await sender.ready(); sender.key)
+  // icon: absolute local PNG path (<= 1 MiB); helper copies it into its own per-app storage
+  const installed = await helper.install({
+    key: senderKey,
+    types: ['message'],                              // optional; omit to receive all types
+    appId: 'my-app',                                 // required for appName/icon; [a-z0-9-], 1-64 chars
+    appName: 'My App',                               // optional; non-empty UTF-8 name, <= 64 bytes
+    icon: path.resolve(__dirname, 'assets', 'my-app-icon.png') // optional; absolute .png path
+  })
+  console.log(installed.configPath, installed.startupPath, installed.identity)
+
+  const status = await helper.status({ appId: 'my-app' })
+  console.log(status.state, status.appName, status.identity)
+
+  await helper.stop({ appId: 'my-app' }) // stops daemon; keeps config, startup entry, and storage
+
+  await helper.uninstall({ appId: 'my-app', purge: false }) // purge: true deletes receiver storage
+}
+```
+
+`install` validates the key, types, identity, icon PNG, and storage separation **before writing
+anything or changing startup**, copies the icon into helper-owned storage, registers the per-app
+startup entry and (on Windows) registry identity, and starts the daemon. `stop`, `status`, and
+`uninstall` with `{ appId }` touch only that app; omitting `appId` operates on the legacy single
+helper. See [Per-app helper identity (M12)](#per-app-helper-identity-m12) for stable error codes
+(`INVALID_APP_ID`, `INVALID_APP_NAME`, `INVALID_ICON`, `POPUP_IDENTITY_FAILED`, ...) and OS-specific
+paths. Node callers can also pass platform overrides (`env`, `paths`, `nodePath`, `daemonPath`,
+`adapter`, ...) as a second argument to `install`/`stop`/`status`/`uninstall`.
+
+### Shorter CLI command
+
+The package declares a `bin` entry:
+
+```json
+"bin": {
+  "hypernotification-helper": "./helper/cli.js"
+}
+```
+
+So apps that depend on `hypernotification` get a `hypernotification-helper` command in
+`node_modules/.bin` (run it with `npx` or `npm exec`):
+
+```sh
+npx hypernotification-helper install --key <64-char-sender-key> \
+  --app-id my-app --app-name 'My App' --icon /absolute/path/to/my-app-icon.png
+npx hypernotification-helper status --app-id my-app
+npx hypernotification-helper uninstall --app-id my-app
+```
+
+`--icon` must be an absolute local `.png` path (on Windows PowerShell, use
+`(Resolve-Path .\assets\my-app-icon.png).Path`). Calling
+`node node_modules/hypernotification/helper/cli.js ...` directly still works.
+
+### Startup when the app folder or `node_modules` moves or is updated
+
+`install` does not copy the helper into a central location. The per-user startup entry (Windows
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value `HypernotificationHelper-<app-id>`, or
+Linux systemd user unit `hypernotification-helper-<app-id>.service`) stores **absolute paths** to:
+
+- the Node executable (`process.execPath`),
+- `helper/daemon.js` inside this package (by default `node_modules/hypernotification/helper/daemon.js`),
+- the helper config file under `%APPDATA%\hypernotification-helper\apps\<app-id>\config.json` or
+  `$XDG_CONFIG_HOME/hypernotification-helper/apps/<app-id>\config.json`.
+
+- **Update in place** (`npm install hypernotification@<newer>` in the same folder): the stored
+  `daemon.js` path still points to the updated file, so the next start/login loads the new code.
+  The already-running daemon keeps its old code until you reinstall (`install` stops the old PID
+  and starts a new daemon) or restart the session. Re-run `install` after an update if the Node
+  executable path changed.
+- **Move the app folder or `node_modules`** (or remove/hoist the package to another path): the
+  startup entry still points at the old `daemon.js` and fails at login (Windows `Run` command
+  does nothing useful; the Linux systemd unit fails). Run `install` again from the new location to
+  rewrite that app's startup entry (it stops the old daemon first), or `uninstall --app-id ...` to
+  remove the stale entry. If your app has an installer/updater, call one of these from its
+  post-install/uninstall hook.
+- **Config, icon copy, and receiver storage live outside the app folder:** the validated PNG is
+  copied into helper-owned storage and Windows `IconUri` points to that copy, so moving or deleting
+  the original icon file does not break the identity. Helper receiver storage is kept on uninstall
+  unless `purge: true` / `--purge` is used.
+- On Windows, `Run` values have a 260-character command-line limit; long install paths fail with
+  `STARTUP_COMMAND_TOO_LONG` instead of writing an overlong entry.
+
+### Packaged Electron apps
+
+**Untested:** this package has not been verified inside a packaged Electron app (asar, installer,
+or Pear bundle), and it has no Electron-specific startup integration.
+
+- The [Electron desktop-popup example](#electron-desktop-popup-example) uses Electron's
+  `Notification` API while the app is running; it does not use the background helper.
+- `require('hypernotification/helper')` can be called from the **Electron main process** (Node),
+  while the core `require('hypernotification')` runs in the Bare worker. From a renderer, call the
+  helper through your preload/IPC bridge.
+- By default `install` writes `process.execPath` (the Electron executable, not `node.exe`) and an
+  `__dirname`-derived `helper/daemon.js` path into the startup entry. In an asar-packaged app,
+  that path is inside `app.asar`, which a standalone Node process cannot read, and Electron's
+  executable is not a drop-in `node` binary for the daemon. For background popups from a packaged
+  app, pass explicit absolute paths to a real Node runtime and an **unpacked** `helper/daemon.js`
+  with its runtime `node_modules` as the second argument:
+
+```js
+async function installPackagedAppHelper (senderKey, absolutePngPath) {
+  await helper.install(
+    { key: senderKey, appId: 'my-app', appName: 'My App', icon: absolutePngPath },
+    {
+      nodePath: 'C:\\Program Files\\nodejs\\node.exe',
+      daemonPath: 'C:\\Program Files\\My App\\helper-runtime\\node_modules\\hypernotification\\helper\\daemon.js'
+    }
+  )
+}
+```
+
+Those absolute paths are also what login startup uses, so reinstall on app update/move and verify
+the full flow on your target OS before shipping.
 
 ## Security and limitations
 
@@ -664,11 +939,14 @@ of any untested OS flow.
 - Catch-up is unavailable while the sender and every peer with the missing blocks are offline.
 - The background helper has its own storage and delivery ledger. It does not share storage, IPC,
   or read state with the app, so both may receive the same notification independently. Startup
-  registration is only installed when you explicitly run `node helper/cli.js install`; this work
-  did not enable it or change startup settings. Windows popup is tested on real Windows and
-  working; Windows login startup is not tested yet. Linux popup on WSL2 failed (notification
-  service did not start) and has not been tested on a real Linux desktop. macOS is not
-  implemented yet. Mobile blind-push support is not included yet.
+  registration is only installed when you explicitly call `install` (Node helper API,
+  `hypernotification-helper` CLI, or `node helper/cli.js install`); this work did not enable it or
+  change startup settings. Windows popup is tested on real Windows and
+  working; Windows login startup is tested on real Windows and passed (after signing back in, the
+  popup appeared without running `install` again). Two apps with custom registry identity were
+  tested on real Windows by the user and worked. Linux popup on WSL2 failed (notification
+  service did not start) and has not been tested on a real Linux desktop. Packaged Electron apps
+  are untested. macOS is not implemented yet. Mobile blind-push support is not included yet.
 
 ## Tests
 

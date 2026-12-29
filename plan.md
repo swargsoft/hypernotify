@@ -3,7 +3,8 @@
 Status: **core 0.1.0 implemented; M9–M10 Linux helper complete; M10a platform adapter +
 native Windows helper implemented with the confirmed WinRT toast method using built-in Windows
 PowerShell's AppUserModelID (no shortcut); Windows popup is tested on real Windows and working,
-Windows login startup is not tested yet, Linux popup on WSL2 failed (notification service did
+Windows login startup is tested on real Windows and passed (after signing back in, the popup
+appeared without running `install` again), Linux popup on WSL2 failed (notification service did
 not start) and is not tested on a real Linux desktop, and macOS is not implemented yet;
 M10b–M10c awaiting user approval**. Version remains **0.1.0**; not published and not bumped.
 All core milestones M1–M8 and extension milestones M9–M10 are complete for Linux. M10a adds the
@@ -14,16 +15,30 @@ WinForms `NotifyIcon.ShowBalloonTip` popup and a custom shortcut/AUMID WinRT toa
 without error and showed no popup, so both were rejected. A WinRT toast using the built-in
 Windows PowerShell AppUserModelID `{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe`
 was implemented in the helper with no shortcut creation; Windows popup is tested on real Windows
-and working. M10b (macOS helper) and M10c (cross-platform GitHub Actions plus README test-status
-separation) remain **proposed and not implemented**; M11 optional mobile blind-push stays in the
-plan for later and is deferred until after M10a–M10c are approved and complete. Work proceeds one
-milestone at a time after approval and stops for review after each.
+and working, and Windows login startup is tested on real Windows and passed (after signing back
+in, the popup appeared without running `install` again). M10b (macOS helper) and M10c
+(cross-platform GitHub Actions plus README test-status separation) remain **proposed and not
+implemented**; M11 optional mobile blind-push stays in the plan for later and is deferred until
+after M10a–M10c are approved and complete. M12 (per-app helper identity with `--app-id`,
+`--app-name`, `--icon`, isolated per-app config/storage/PID/startup, and Windows custom popup
+identity via `HKCU\Software\Classes\AppUserModelId\<id>` `DisplayName`/`IconUri` while keeping
+the current built-in PowerShell popup as fallback) is **implemented** after approval (real-Windows registry test showed the custom name/icon toast);
+the user then tested two apps with custom identity on real Windows and it worked, so the full
+two-app helper flow is verified on real Windows. Work proceeds one milestone at a
+time and stops for review after each.
 
 Current real-OS verification status:
 - Windows popup: tested on real Windows, working.
-- Windows login startup: not tested yet.
+- Windows login startup: tested on real Windows, passed (after signing back in, the popup
+  appeared without running `install` again).
+- Windows custom app name/icon: registry method (`DisplayName` + `IconUri` PNG under
+  `HKCU\Software\Classes\AppUserModelId\<id>`) tested on real Windows by the user; toast showed
+  the custom icon.
+- Windows two-app custom helper identity (M12): the user tested two apps with custom identity on
+  real Windows and it worked; full two-app helper flow verified on real Windows.
 - Linux popup on WSL2: failed (notification service did not start). Not tested on a real Linux
   desktop.
+- Packaged Electron apps: untested.
 - macOS: not implemented yet.
 
 Target initial version: **0.1.0**. The version will not be bumped or published without approval.
@@ -43,6 +58,16 @@ coverage for all three (M10c) remain planned. The app and helper must never open
 together. Optional blind-push support for mobile (M11) remains a separate helper module and
 guide using `blind-peering`, `blind-peer`, `blind-push`, and a dry-run `blind-push-gateway` on a
 local testnet; no mobile credentials are stored in this repo.
+
+Per-app identity revision (M12, **approved**): because `hypernotification` is a package used by
+multiple apps, each app can identify one helper instance with a validated `app-id`, display
+`app-name`, and local PNG `icon` so notifications show that app's own name/icon instead of the
+shared `"Windows PowerShell"` identity. Each named app gets its own config, storage,
+PID/process identity, and login-startup entry; omitted options keep the current single legacy
+helper behavior exactly as it works now. On Windows, custom identity uses the confirmed registry
+method: `HKCU\Software\Classes\AppUserModelId\<aumid>` values `DisplayName` and `IconUri` (PNG),
+with `CreateToastNotifier(<aumid>)`. No shortcut is created. The current built-in Windows
+PowerShell AUMID popup remains the fallback.
 
 ## 1. Goal and non-goals
 
@@ -89,6 +114,11 @@ Extension goal (delivery while the app is closed):
   never run on the user's machine or CI without explicit permission.
 - Use one adapter per OS under `helper/platform/`, selected automatically from
   `process.platform`. `src/` and the core `Hypernotification` API remain unchanged.
+- Allow multiple installed apps on one OS user account to each run an independent helper
+  instance with its own validated `app-id`, display `app-name`, local `icon`, config, storage,
+  PID/process identity, and login-startup entry, exposing the same options through the helper CLI
+  and a Node-only helper code entrypoint (M12, approved). Omitted identity options keep the
+  current legacy behavior and the current popup fallback.
 - Add GitHub Actions tests for all three OSes (Ubuntu, Windows, macOS) using native runners and
   fake OS command/notifier injection so tests never open real popups or change startup settings.
 - README must clearly separate what has been tested (automated CI, manual real-OS verification)
@@ -140,7 +170,14 @@ Extension goal (delivery while the app is closed):
   repository. Mobile testing uses the local testnet and gateway dry-run mode; a real Firebase /
   APNs setup guide is documentation only. M11 is deferred until after cross-platform helper work.
 - No automatic core API changes for the helper; if optional blind-push needs a small public hook,
-  it is added as a non-breaking feature and documented before implementation.
+  it is added as a non-breaking feature and documented before implementation. Per-app identity
+  (M12) adds only a Node-only helper entrypoint/subpath and helper options; `require('hypernotification')`
+  remains the unchanged core API and must not load helper/OS code.
+- Windows custom app name/icon uses only the confirmed per-user registry method
+  (`HKCU\Software\Classes\AppUserModelId\<aumid>` with `DisplayName` and `IconUri` PNG) and the
+  existing WinRT toast script; no Start-menu shortcut or Windows App SDK dependency is added.
+  The current built-in-PowerShell popup stays as fallback. Any other native/runtime dependency
+  needs separate approval.
 - No GitHub-hosted startup/popup side effects: CI and tests use temporary homes, injected fake
   OS command runners, and fake notifiers. They must not install startup entries, invoke real
   notification tools, or write outside temp directories.
@@ -443,6 +480,15 @@ node helper/cli.js status
 node helper/cli.js uninstall [--purge]
 ```
 
+M12 additions (without these options the commands above stay exactly the same):
+```sh
+node helper/cli.js install --key <64-char-sender-key> [--types type1,type2] [--app-storage <path>] \
+  --app-id <id> [--app-name <name>] [--icon <absolute-png-path>]
+node helper/cli.js stop --app-id <id>
+node helper/cli.js status --app-id <id>
+node helper/cli.js uninstall --app-id <id> [--purge]
+```
+
 - `install` requires a receiver key and optionally a comma-separated list of notification types.
 - `install` must not enable real startup or write outside the configured test/home directories
   during tests. It refuses a helper storage path equal to, inside, or containing `--app-storage`
@@ -503,15 +549,244 @@ node helper/cli.js uninstall [--purge]
       suppressing banners. The helper must run in the logged-in user session (Run-key startup
       does), not as a Windows service/Session 0.
     - **Windows verification status:** Windows popup is tested on real Windows and working.
-      Windows login startup is not tested yet; to verify it later, run `install`, sign out and
-      back in, trigger a sender notification, confirm the toast appears (shown as "Windows
-      PowerShell"), then `uninstall` removes the Run value (no shortcut exists to remove).
+      Windows login startup is tested on real Windows and passed: after signing back in, the
+      popup appeared without running `install` again.
   - GitHub Actions CI/README test-status work for Windows remains M10c; do not claim real Windows
     verification from Linux-host fake tests.
 - **Planned macOS paths and mechanisms (M10b, awaiting approval):** macOS is not implemented
   yet. Each platform adapter owns its config/data/startup paths under the user profile, with
   `HYPERNOTIFICATION_HELPER_HOME` retained as the isolated test override. Confirm exact macOS
   mechanisms during M10b; do not reuse Linux systemd or WSL for macOS.
+
+### Per-app helper identity and Windows name/icon (M12 — implemented, verified on real Windows)
+
+This milestone is **implemented** after the user's real-Windows test confirmed that a toast with a
+custom AppUserModelID displays the custom name/icon when the AUMID is registered under
+`HKCU\Software\Classes\AppUserModelId\<id>` with `DisplayName` and `IconUri` (PNG). The user then
+tested two apps with custom identity on real Windows and it worked. Implement test-first and stop
+for review.
+
+#### Scope and backward compatibility
+
+- `install` accepts `--app-id`, `--app-name`, and `--icon`; the same options are available from
+  code through a Node-only helper entrypoint. `stop`, `status`, and `uninstall` accept
+  `--app-id`.
+- With **none** of these options, every command, path, config shape, startup entry, PID behavior,
+  output, and popup path keeps working exactly as now (legacy helper). In particular, the current
+  built-in Windows PowerShell WinRT popup remains the default and fallback, and no identity
+  registry key is created for legacy installs.
+- An explicit `--app-id` selects a named, isolated helper instance. `--app-name` and `--icon`
+  require `--app-id` and configure branding; if they are omitted, the instance is still isolated
+  but uses the current popup fallback (`"Windows PowerShell"` on Windows). Omitted `--app-id` on
+  `stop`/`status`/`uninstall` keeps operating on the legacy helper; `--app-id <id>` operates only
+  on that named instance.
+- Legacy installs and named instances are mutually isolated: installing, stopping, reinstalling,
+  or uninstalling one named app must never alter another named app or the legacy config/storage/
+  PID/startup entry. Uninstalling one app removes only its own files, startup entry, registry
+  identity values/key, and copied icon; `--purge` removes only that app's storage.
+- Do not change core `src/`, `index.js` behavior, the public core `Hypernotification` API, or
+  version `0.1.0`. The helper is Node-only; do not add OS/helper code to core.
+
+#### Code API (same options as CLI)
+
+- Add a small Node-only public helper entrypoint `helper/index.js`, exposed as package subpath
+  `require('hypernotification/helper')` via `package.json` `exports["./helper"]` (Node/Bare
+  core loading paths stay unchanged and core `require('hypernotification')` must not load helper
+  modules). It exports one function per command, accepting the same validated options as the
+  CLI and forwarding adapter test seams in an optional second argument:
+
+  ```js
+  const helper = require('hypernotification/helper')
+
+  await helper.install({
+    key,
+    types,          // optional
+    appStorage,     // optional
+    appId,          // optional; omitted keeps legacy instance
+    appName,        // optional; requires appId
+    icon            // optional absolute local PNG path; requires appId
+  }, options?)
+  await helper.stop({ appId }, options?)          // appId optional (legacy when omitted)
+  await helper.status({ appId }, options?)        // appId optional
+  await helper.uninstall({ appId, purge }, options?) // appId/purge optional
+  ```
+
+- Existing adapter methods keep their current call shapes where practical: `installHelper`
+  accepts the identity fields in its install input; `stopHelper`, `getHelperStatus`, and
+  `uninstallHelper` accept `appId` in their options object. Shared identity validation/path
+  resolution is used by CLI and code so both produce identical errors and isolation.
+- `status` output includes the app id/name and whether the custom identity or fallback popup is
+  configured, without printing full keys or secrets. Keep existing legacy status output stable
+  when no app id is supplied.
+
+#### Per-app isolation paths and identifiers
+
+Every named app (`appId` validated as below) gets distinct paths and startup identity; the
+legacy paths/names are unchanged when `appId` is omitted.
+
+- **Linux:**
+  - config: `$XDG_CONFIG_HOME/hypernotification-helper/apps/<app-id>/config.json`
+  - storage: `$XDG_DATA_HOME/hypernotification-helper/apps/<app-id>/receiver`
+  - copied icon (when configured): `$XDG_DATA_HOME/hypernotification-helper/apps/<app-id>/icon.png`
+  - systemd user unit: `$XDG_CONFIG_HOME/systemd/user/hypernotification-helper-<app-id>.service`
+    (each app has its own unit; stop/status/uninstall target only that unit; systemd tracks the
+    process rather than a helper PID file)
+  - `HYPERNOTIFICATION_HELPER_HOME` override applies to the same per-app relative structure in
+    isolated tests.
+- **Windows:**
+  - config: `%APPDATA%\hypernotification-helper\apps\<app-id>\config.json`
+  - storage: `%LOCALAPPDATA%\hypernotification-helper\apps\<app-id>\receiver`
+  - PID: `%LOCALAPPDATA%\hypernotification-helper\apps\<app-id>\helper.pid`
+  - copied icon (when configured): `%LOCALAPPDATA%\hypernotification-helper\apps\<app-id>\icon.png`
+    so toast identity does not depend on the app's moving/deleted source file
+  - `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value
+    `HypernotificationHelper-<app-id>` (legacy value stays `HypernotificationHelper`), pointing to
+    the per-app config path
+  - custom identity (only when `appName` and/or `icon` is configured for a named app): per-app
+    AUMID `Hypernotification.Helper.<app-id>` registered at
+    `HKCU\Software\Classes\AppUserModelId\Hypernotification.Helper.<app-id>` with
+    `DisplayName` = validated `appName` when provided and `IconUri` = absolute copied PNG path
+    when provided. No Start-menu shortcut is created. Uninstall removes only that app's registry
+    values/key and copied icon.
+  - `HYPERNOTIFICATION_HELPER_HOME` override maps isolated config/data under the same per-app
+    subdirs.
+- **macOS (not implemented; M10b must honor this contract if approved):** per-app paths under the
+  user's Application Support/config area and a unique LaunchAgent label/job per app id; do not
+  invent or start macOS work in M12.
+- Config format remains `v: 1` with optional validated identity fields (`appId`, `appName`,
+  `icon`); configs without them are legacy and continue to load. Unknown fields still reject.
+  `appStorage` conflict checks still run per app; named apps must not resolve to the same config,
+  storage, PID, unit/Run value, identity registry key, or shortcut paths.
+
+#### Input validation (fail before writing files or changing startup)
+
+- **`app-id`:** strict, lowercase ASCII allowlist suitable as a single path segment, systemd unit
+  component, registry value suffix, and AUMID component: 1–64 characters, starts and ends with
+  `[a-z0-9]`, interior `[a-z0-9-]`, no dots/underscores/uppercase/spaces/path separators/control
+  chars. Reject Windows device names (`con`, `prn`, `aux`, `nul`, `com1`–`com9`, `lpt1`–`lpt9`)
+  and reserve `default` for the legacy instance. Error code `INVALID_APP_ID`. This prevents path
+  traversal, case-collision overwrites on Windows/macOS, registry/unit injection, and ambiguous
+  legacy/named collisions.
+- **`app-name`:** optional human-readable UTF-8 display name requiring `app-id`; reject
+  non-strings, empty/whitespace-only, control/line-break/bidi-control characters, path separators
+  and Windows filename-reserved characters (`< > : " / \ | ? *`), leading/trailing whitespace and
+  trailing dots/spaces, reserved device names, and lengths over 64 UTF-8 bytes (enforced
+  consistently in CLI/config/code). Error code `INVALID_APP_NAME`.
+- **`icon`:** optional absolute local PNG file path requiring `app-id`; reject URLs, relative
+  paths, empty strings, control/NUL characters, directories, missing/unreadable/empty files,
+  non-`.png` extensions, bad PNG magic bytes, and files over 1 MiB. Copy the validated PNG into
+  helper-owned per-app storage before use and store the copied absolute path in config. On Linux
+  pass the copied absolute path to `notify-send` as an argument without a shell. On Windows use
+  the copied absolute path as registry `IconUri`. Error code `INVALID_ICON`.
+- CLI errors also reject duplicate/missing flag values and `--app-name`/`--icon` without
+  `--app-id` as `INVALID_CLI_ARGS`; config loading validates the same identity rules and rejects
+  partial/inconsistent identity fields with stable codes. No partial writes, startup changes, or
+  process launches happen on validation failure. Tests include traversal/metacharacter/injection
+  attempts, overlong values, reserved names, wrong path types, and legacy/no-option calls.
+
+#### How Windows displays the app name and icon (official Microsoft docs + real result)
+
+- Microsoft's Win32 desktop-toast documentation describes registering an AppUserModelID and
+  calling `CreateToastNotifier(appID)` with the same ID:
+  [How to enable desktop toast notifications through an AppUserModelID](https://learn.microsoft.com/en-us/windows/win32/shell/enable-desktop-toast-with-appusermodelid)
+  and
+  [Sending a toast notification from the desktop](https://learn.microsoft.com/en-us/windows/win32/shell/quickstart-sending-desktop-toast).
+  AppUserModelID rules (`CompanyName.ProductName.SubProduct.VersionInformation`, max 128
+  characters, no spaces) are documented at
+  [Application User Model IDs](https://learn.microsoft.com/en-us/windows/win32/shell/appids) and
+  [System.AppUserModel.ID](https://learn.microsoft.com/en-us/windows/win32/properties/props-system-appusermodel-id).
+- For a desktop app, Windows 11's notification attribution area shows the app's name and icon
+  configured by the shell; it cannot be overridden in the toast XML payload:
+  [App notification content — Attribution area](https://learn.microsoft.com/en-us/windows/apps/develop/notifications/app-notifications/app-notifications-content).
+  The user's real-Windows test confirmed that registering `DisplayName` and `IconUri` (PNG)
+  under `HKCU\Software\Classes\AppUserModelId\<id>` makes the toast show the custom name and
+  icon. This is the approved Windows identity method; no Start-menu shortcut is required.
+- Toast XML `appLogoOverride` only controls the visual-area logo and does not replace the shell
+  attribution icon:
+  [App notification content schema](https://learn.microsoft.com/en-us/windows/apps/develop/notifications/app-notifications/app-notifications-schema)
+  and
+  [AppNotificationBuilder.SetAppLogoOverride](https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.windows.appnotifications.builder.appnotificationbuilder.setapplogooverride).
+  It is not needed for this milestone.
+- Windows App SDK `AppNotificationManager.Register` is an alternative that requires the Windows
+  App SDK runtime/native dependency and is not used:
+  [AppNotificationManager.Register](https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.windows.appnotifications.appnotificationmanager.register).
+
+#### Why the earlier custom shortcut test likely showed nothing
+
+The earlier custom per-user Start-menu shortcut + AUMID toast (`Hypernotification.ToastTest`)
+printed "Toast sent" but displayed nothing. The shell requires a properly registered Start-menu
+shortcut with `System.AppUserModel.ID` stored via `IShellLink`/`IPropertyStore`, plus matching
+`CreateToastNotifier` AUMID and notification permissions; the standalone shortcut test was set
+up before the registry method was confirmed. The confirmed working approach registers the
+per-user `AppUserModelId` key directly (`DisplayName` + `IconUri` PNG) and sends the toast with
+that AUMID, as validated on the user's real Windows laptop.
+
+#### Windows identity implementation
+
+- On `install` with a named app, validate/copy the PNG into helper-owned per-app storage before
+  any registry/startup writes. For a custom identity (`appName` and/or `icon`), write the
+  per-app AUMID key `HKCU\Software\Classes\AppUserModelId\Hypernotification.Helper.<app-id>`
+  using `reg.exe` with argument arrays (no shell): `DisplayName` (`REG_SZ`, validated appName)
+  and/or `IconUri` (`REG_SZ`, absolute copied PNG path). Read back the values with `reg.exe query`
+  and verify they match before considering identity ready; failure reports
+  `POPUP_IDENTITY_FAILED` and rolls back the new registry key/icon/copy/startup/config as
+  appropriate.
+- Keep `helper/platform/win32-notify.ps1` as the popup engine. Pass the custom AUMID and a
+  requirement flag through environment variables; the script uses the custom AUMID when present
+  and falls back to the built-in Windows PowerShell AUMID
+  `{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe`
+  otherwise. Before showing a custom-identity toast, verify the registry key and `IconUri` file
+  still exist; if missing or the toast script fails (spawn/non-zero/stderr), retry once with the
+  built-in AUMID and log a `POPUP_IDENTITY_FALLBACK` warning without stopping the daemon.
+  Legacy/no-identity behavior remains exactly the built-in AUMID path. An empty
+  `ToastNotifier.Setting` value is not treated as a failure.
+- Reinstalling the same app updates only its files/startup/registry identity; if identity is
+  removed, delete only that app's identity registry key/icon. `uninstall` removes only that
+  app's startup value, config, PID, identity registry key, and copied icon (and storage only
+  with `--purge`); legacy uninstall remains unchanged.
+- Tests use fake `reg.exe`/`taskkill.exe`/PowerShell/spawn/fs runners and temp homes; never
+  create real registry keys/shortcuts, write real Run keys, show real toasts, or run install on
+  the user's machine. Unit tests verify registry arguments/readback/escaping/no-shell, AUMID
+  format, per-app paths/entries, fallback on custom failure/missing registry/icon, logging,
+  rollback, and cleanup isolation.
+
+#### Linux and macOS behavior for identity
+
+- Linux `notify-send` supports `--app-name` and `--icon`; pass validated app name and copied
+  absolute icon path as `spawn` arguments (no shell) when configured, and keep existing
+  `notify-send` arguments/priority mapping unchanged when omitted. Tests use the fake notifier
+  runner; do not claim real Linux desktop verification (WSL2 popup failed and real Linux desktop
+  is untested).
+- macOS is not implemented yet (M10b). When M10b is approved, it must honor the same app-id
+  isolation paths and use confirmed native notification/LaunchAgent mechanisms; do not start
+  M10b in M12.
+
+#### M12 tests, implementation order, and stop point
+
+- Write failing tests first in `test/helper-identity.test.js` plus extensions to
+  `helper-config`, `helper-service`, `helper-platform`, `helper-windows`, `helper-notifier`, and
+  `helper-daemon` tests:
+  - CLI parser/code API parity for `install --app-id/--app-name/--icon`, `stop/status/uninstall
+    --app-id`; invalid/duplicate/missing args, name/icon without app-id, legacy commands unchanged.
+  - Strict validation failures before any writes/commands (app-id traversal/reserved/uppercase/
+    overlong/metacharacters, app-name control/path/filename/length, icon relative/missing/dir/
+    unreadable/too-large/wrong-format), shared CLI/config/code behavior.
+  - Legacy path/config/startup/PID/output and popup behavior unchanged; named app path/unit/Run
+    value/PID isolation per app; two apps installed simultaneously, stop/status/uninstall/purge
+    one leaves the other and legacy untouched; reinstall same app updates only itself and removes
+    obsolete identity registry key/icon when configured identity is dropped.
+  - Windows fake runner tests for custom identity registry args/readback/rollback/no-shell,
+    custom AUMID popup env/XML escaping, fallback to built-in PowerShell AUMID on missing
+    registry/icon or script/spawn/stderr failure with warning logging; Linux fake `notify-send`
+    `--app-name`/`--icon` args and legacy args unchanged; daemon passes identity to notifier.
+- Implement shared identity validation/config/path resolution, Node helper entrypoint/subpath,
+  adapter isolation for Linux/Windows, Linux notifier identity args, and Windows registry
+  identity + custom popup/fallback.
+- Run the complete test suite after implementation and report exact tests/asserts; update
+  `plan.md`, `README.md`, and `CHANGELOG.md` (Unreleased, version stays `0.1.0`) with CLI/code
+  examples, isolation, validation, Windows registry identity docs and fallback, and tested vs
+  untested status. Do not commit, push, publish, install on the user's real machine, or change
+  startup settings without explicit approval. Stop for review after M12.
 
 ### Helper daemon and notifier (M9)
 
@@ -552,6 +827,9 @@ node helper/cli.js uninstall [--purge]
 - Config files written by the installer use mode `0600` on POSIX and restrictive per-user
   permissions on Windows (platform-appropriate, documented best effort). No Firebase/APNs
   credentials belong in helper config, repo files, or the helper storage.
+- M12 keeps `v: 1` and adds optional validated `appId`, `appName`, and `icon` fields only for
+  named app instances; configs without those fields remain the legacy helper. See the M12
+  section above for validation, paths, and Windows identity details.
 
 ### Cross-platform helper extension (M10a adapter + Windows WinRT toast implemented; M10b–M10c awaiting approval)
 
@@ -578,7 +856,8 @@ daemon behavior, and public core API on every OS. macOS remains planned for M10b
   config/data/startup paths with `HYPERNOTIFICATION_HELPER_HOME` override. Same
   install/stop/status/uninstall(+purge) semantics and no full key in output. Existing fake-command
   tests pass on the Linux host. Windows popup is tested on real Windows and working; Windows
-  login startup is not tested yet. Linux popup on WSL2 failed (notification service did not
+  login startup is tested on real Windows and passed (after signing back in, the popup appeared
+  without running `install` again). Linux popup on WSL2 failed (notification service did not
   start) and is not tested on a real Linux desktop.
 - **macOS adapter (`darwin`):** native macOS Notification Center popup and per-user LaunchAgent
   login startup (`RunAtLoad`), using confirmed macOS tools/commands and `launchctl` lifecycle
@@ -714,16 +993,17 @@ Everything lives directly in the current `hypernotification` folder (no nested
 │   └── workflows/
 │       └── ci.yml                # GitHub Actions matrix: ubuntu/windows/macos (M10c)
 ├── helper/                       # separate from core src/; OS helper + optional mobile support
+│   ├── index.js                  # Node-only public helper API (M12; same options as CLI)
 │   ├── config.js                 # helper config validation + storage-conflict checks
 │   ├── notifier.js               # Linux notify-send popup adapter (moved behind platform adapter)
 │   ├── daemon.js                 # startHelper() + daemon process entry (M9)
 │   ├── service.js                # current Linux service implementation (M10; moved behind adapter)
-│   ├── cli.js                    # same helper commands on all OSes (M10, M10a–M10b)
+│   ├── cli.js                    # same helper commands on all OSes (M10, M10a–M10b; M12 identity flags)
 │   ├── platform/
 │   │   ├── index.js              # automatic adapter selection from process.platform (M10a)
 │   │   ├── linux.js              # notify-send + systemd --user adapter (M10a)
 │   │   ├── win32.js              # native Windows popup + login startup adapter (M10a)
-│   │   ├── win32-notify.ps1      # WinRT ToastGeneric popup script (M10a)
+│   │   ├── win32-notify.ps1      # WinRT ToastGeneric popup script (M10a; M12 custom AUMID/fallback)
 │   │   └── darwin.js             # macOS Notification Center + LaunchAgent adapter (M10b)
 │   └── blind-push/               # optional mobile module (M11, deferred; not loaded by default)
 ├── docs/
@@ -750,6 +1030,7 @@ Everything lives directly in the current `hypernotification` folder (no nested
 │   ├── helper-service.test.js    # M10 Linux fake systemd install/stop/status/uninstall
 │   ├── helper-platform.test.js   # M10a automatic adapter selection + shared contract
 │   ├── helper-windows.test.js    # M10a native Windows fake popup/startup lifecycle
+│   ├── helper-identity.test.js   # M12 per-app identity/CLI+code parity/isolation
 │   ├── helper-macos.test.js      # M10b native macOS fake popup/LaunchAgent lifecycle
 │   └── blind-push-local.test.js  # M11 deferred local testnet + dry-run gateway
 ├── examples/
@@ -809,6 +1090,11 @@ Extension dependencies (M9–M11):
   required, stop and ask before adding it. Tests and CI inject fake command runners/notifiers and
   never touch real startup entries or show real popups. `src/` and core runtime dependencies
   remain unchanged.
+- Per-app identity (M12): no new npm dependencies. Uses the same Node built-ins and platform
+  adapters; Windows custom name/icon uses built-in `reg.exe` per-user `AppUserModelId` registry
+  values (`DisplayName` + `IconUri` PNG) and Windows PowerShell 5.1 WinRT toast. Windows App SDK
+  `AppNotificationManager` or any native/runtime dependency requires separate user approval and
+  is not part of this milestone.
 - CI (M10c): GitHub Actions workflow uses GitHub-hosted `ubuntu-latest`, `windows-latest`, and
   `macos-latest` runners with Node versions supported by `engines.node >= 20`; no secrets, no
   global installs, and no real service/startup/notification side effects.
@@ -884,6 +1170,18 @@ Runtime compatibility:
   warnings are contained and logged, never crash the receiver loop. Linux service unit paths are
   quoted and generated from fixed templates; `stop`/`uninstall` only target the package's own
   service/startup entry on each OS.
+- **Per-app identity safety (M12):** `app-id` is validated against a strict lowercase
+  allowlist (no path traversal/separators/control chars, reserved Windows device names and legacy
+  `default` rejected) before constructing per-app paths, unit names, registry value names,
+  AppUserModelIDs, or Run-key value names. `app-name` rejects control/bidi chars and
+  path/filename-reserved characters; `icon` must be an absolute, existing, readable, non-empty
+  local PNG file within a size limit, copied into helper-owned per-app storage before use; no
+  URLs, relative paths, or remote images. Validation failures occur before writes/startup/process
+  changes. Named instances' config/storage/PID/startup/identity cleanup is scoped strictly to
+  their own validated paths; two apps and the legacy helper must never overwrite or remove each
+  other. Custom Windows identity verifies registry values readback and falls back to the
+  built-in PowerShell AUMID toast on failure/missing registry or icon with a logged warning; all
+  tests use fake runners/temp homes and never create real registry keys or show popups.
 - **Secrets and startup**: no credentials in repo, config, logs, or storage; no automatic
   install/startup/linger/Windows-login/macOS-LaunchAgent changes are run by the implementer. No
   test or CI job may show real popups or install real startup entries. The mobile gateway guide
@@ -1078,6 +1376,29 @@ sleeps.
       compatible, invalid payloads fail closed, and no public network/Firebase/APNs is used.
     - Setup guide contains confirmed config keys/flags for Firebase and APNs plus dry-run and
       credential-hygiene steps.
+19. **Per-app helper identity and Windows custom name/icon** (`helper-identity.test.js` plus
+    extensions to helper config/service/platform/windows/notifier/daemon tests; M12 — implemented, two-app flow verified on real Windows)
+    - CLI and Node helper API accept `install --app-id/--app-name/--icon` and
+      `stop/status/uninstall --app-id` with identical validation; omitted options keep legacy
+      commands, paths, config, startup, PID, and popup behavior exactly unchanged. Reject missing/
+      duplicate flags, identity fields without app-id, traversal/reserved/uppercase/overlong app
+      ids, unsafe app names, invalid/missing/dir/unreadable/too-large/wrong-format icons before
+      any writes/commands.
+    - Linux/Windows path resolution gives each named app distinct config/storage/PID (where
+      applicable)/systemd unit/Run value/identity registry key/icon paths while legacy paths stay
+      unchanged; two apps can be installed simultaneously and stop/status/uninstall/purge one
+      never affects the other or legacy; reinstall updates only that app and removes its obsolete
+      identity registry key/icon when identity is removed.
+    - Windows fake popup/runner tests verify per-app AppUserModelId registry arguments/no shell,
+      DisplayName/IconUri readback verification, custom popup AUMID/XML escaping, fallback to the
+      built-in Windows PowerShell AUMID popup when custom identity/icon is missing or fails with
+      logged warning, rollback on identity failure, and no real registry/Run/popup changes.
+      Linux fake notifier tests verify `--app-name`/`--icon` arguments when configured and
+      unchanged legacy arguments; daemon passes config identity to notifier.
+    - Real Windows registry identity (`HKCU\\Software\\Classes\\AppUserModelId\\<id>` with
+      `DisplayName` + `IconUri` PNG) was confirmed by the user; the user then tested two apps with
+      custom Windows identity on real Windows and it worked, so the full two-app helper flow is
+      verified on real Windows.
 
 Test rules during implementation: write the test first for each milestone, watch it fail, add
 code, run **all** tests after each milestone, and never delete or weaken a test to make it pass.
@@ -1196,10 +1517,11 @@ done yet, then stop and wait for `continue` before starting the next milestone.
   - Confirmed Windows mechanisms from official Microsoft documentation (Windows PowerShell 5.1,
     WinRT `ToastNotificationManager`/`ToastNotification`/`ToastGeneric` XML, Run/RunOnce
     registry keys, reg add/query/delete, taskkill) before implementation. No new npm
-    dependencies; no real install or startup change was run. Helper path/mode test assertions
-    avoid Linux-only assumptions so the suite can run on Windows. Core `src/` and version remain
-    unchanged. Full Linux-host suite passes 75/75 tests and 879/879 asserts. Updated `plan.md`,
-    `README.md`, and `CHANGELOG.md` (Unreleased); stopped for approval before M10b/M10c.
+    dependencies; implementation tests never ran real install or startup changes. Helper
+    path/mode test assertions avoid Linux-only assumptions so the suite can run on Windows. Core
+    `src/` and version remain unchanged. Full Linux-host suite passes 75/75 tests and 879/879
+    asserts. Updated `plan.md`, `README.md`, and `CHANGELOG.md` (Unreleased); stopped for
+    approval before M10b/M10c.
   - **Real-Windows findings and follow-up:** the user's manual test of
     `NotifyIcon.ShowBalloonTip` on real Windows ran without errors but showed no popup; a custom
     per-user shortcut/AUMID WinRT toast (`Hypernotification.ToastTest`) also printed "Toast sent"
@@ -1221,9 +1543,10 @@ done yet, then stop and wait for `continue` before starting the next milestone.
     custom app name/icon is future work. Removed legacy WinForms/balloon test expectations and
     added Windows-host portability fixes (POSIX path/mode assumptions, forced Linux platform for
     the Linux CLI process test). Full Linux-host suite passes 75/75 tests and 879/879 asserts.
-    Windows popup is tested on real Windows and working. Windows login startup is not tested yet.
-    Linux popup on WSL2 failed (notification service did not start) and is not tested on a real
-    Linux desktop. macOS is not implemented yet.
+    Windows popup is tested on real Windows and working. Windows login startup is tested on real
+    Windows and passed: after signing back in, the popup appeared without running `install`
+    again. Linux popup on WSL2 failed (notification service did not start) and is not tested on a
+    real Linux desktop. macOS is not implemented yet.
 
 - [ ] **M10b — Native macOS helper adapter (awaiting user approval)**
   - Write failing `helper-macos.test.js` first: macOS path resolution with isolated home,
@@ -1274,6 +1597,30 @@ done yet, then stop and wait for `continue` before starting the next milestone.
   - Run all tests; update `plan.md`, `README.md`, `CHANGELOG.md` (Unreleased, still version
     0.1.0). Report and stop.
 
+- [x] **M12 — Per-app helper identity, custom app name/icon, and isolated instances (implemented; two-app flow verified on real Windows)**
+  - Registry identity method was confirmed on real Windows by the user (`DisplayName` + `IconUri`
+    PNG under `HKCU\\Software\\Classes\\AppUserModelId\\<id>`); no shortcut is created. The user
+    then tested two apps with custom identity on real Windows and it worked.
+  - Write failing tests first (`helper-identity.test.js` and extensions to config/service/
+    platform/windows/notifier/daemon tests) covering CLI/Node API parity, `install --app-id
+    --app-name --icon`, `stop/status/uninstall --app-id`, legacy no-option compatibility,
+    validation failures before writes, per-app config/storage/PID/systemd unit/Run value/identity
+    registry key/icon paths and cleanup isolation, two apps plus legacy coexisting, Windows
+    registry arguments/readback/no-shell tests, custom AUMID toast escaping, fallback-to-
+    PowerShell AUMID on missing/failing custom identity with warning logging and rollback, Linux
+    `--app-name`/`--icon` notify-send args, and daemon identity passing.
+  - Add Node-only `helper/index.js` public helper API with package subpath export; extend config
+    v1 with optional validated identity fields; extend adapters/path resolution for per-app
+    isolation; implement Linux app name/icon arguments and Windows registry identity + notifier
+    identity/fallback. Core `src/`, core public API, and version `0.1.0` remain unchanged; no new
+    npm dependencies; no real install/registry/popup/startup changes in tests or by the
+    implementer.
+  - Run full suite, update `plan.md`, `README.md` (CLI + code examples, isolation/validation,
+    Windows registry identity explanation, fallback, honest tested/untested table), and
+    `CHANGELOG.md` (Unreleased); stop for review. Never commit, push, or publish; the user's
+    two-app real-Windows verification has passed, while Linux desktop popup, packaged Electron
+    apps, and macOS remain untested/not implemented.
+
 ## 9. Versioning and documentation rules
 
 - Start at `0.1.0`; while below `1.0.0`, breaking changes bump minor, new features bump minor,
@@ -1294,6 +1641,13 @@ done yet, then stop and wait for `continue` before starting the next milestone.
   clearly list manual verification still pending.
 - Cross-platform helper work must not change `src/`, the public core API, or OS-specific code in
   the core package; adapters live only under `helper/platform/`.
+- Per-app helper identity (M12) adds only helper-level options and a Node-only helper subpath
+  entrypoint; `require('hypernotification')` and Bare-compatible core loading must not load helper
+  or OS code. README must document legacy default behavior, per-app isolation/validation, the
+  current popup fallback, and the Windows registry `DisplayName`/`IconUri` method; full helper
+  custom Windows identity was verified by the user's two-app real-Windows test, while real Linux
+  desktop, packaged Electron apps, and macOS remain untested/not implemented. New helper features
+  remain under `Unreleased` with version `0.1.0` until approval.
 - New extension work is recorded under an `Unreleased` changelog section while version stays
   `0.1.0`; no version bump occurs until the user approves one.
 - Never bump the version or run `npm publish` without explicit user approval.

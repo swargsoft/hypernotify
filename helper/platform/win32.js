@@ -6,27 +6,38 @@ const path = require('node:path')
 const { execFile, spawn } = require('node:child_process')
 const { createError } = require('../../src/errors')
 const { validateHelperConfig, loadHelperConfig } = require('../config')
+const {
+  validateAppId,
+  validateIdentityInput,
+  validateIconFile,
+  buildAppUserModelId,
+  isCustomIdentity
+} = require('../identity')
 
 const SERVICE_NAME = 'hypernotification-helper'
 const STARTUP_VALUE_NAME = 'HypernotificationHelper'
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'
+const APP_USER_MODEL_ID_REGISTRY_ROOT = 'HKCU\\Software\\Classes\\AppUserModelId'
 const STARTUP_PATH = RUN_KEY + '\\' + STARTUP_VALUE_NAME
 const DEFAULT_DAEMON_PATH = path.resolve(__dirname, '..', 'daemon.js')
 const DEFAULT_NOTIFY_SCRIPT = path.resolve(__dirname, 'win32-notify.ps1')
 const DEFAULT_POWERSHELL = 'powershell.exe'
 const POWERSHELL_APP_USER_MODEL_ID = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe'
 const MAX_STARTUP_COMMAND = 260
-const INSTALL_FIELDS = new Set(['key', 'types', 'appStorage'])
+const INSTALL_FIELDS = new Set(['key', 'types', 'appStorage', 'appId', 'appName', 'icon'])
 const CONTROL_CHARS = /[\x00-\x1f\x7f]/
 const POPUP_ENV_KEYS = Object.freeze({
   title: 'HYPERNOTIFICATION_POPUP_TITLE',
   body: 'HYPERNOTIFICATION_POPUP_BODY',
-  icon: 'HYPERNOTIFICATION_POPUP_ICON'
+  icon: 'HYPERNOTIFICATION_POPUP_ICON',
+  APP_USER_MODEL_ID: 'HYPERNOTIFICATION_POPUP_APP_USER_MODEL_ID',
+  REQUIRE_IDENTITY: 'HYPERNOTIFICATION_POPUP_REQUIRE_IDENTITY'
 })
 
 function resolveHelperPaths (options = {}) {
   const env = options.env || process.env
   const pathApi = options.pathApi || path.win32
+  const appId = options.appId !== undefined ? validateAppId(options.appId) : undefined
   let home
   let configHome
   let dataHome
@@ -46,21 +57,31 @@ function resolveHelperPaths (options = {}) {
       : pathApi.join(home, 'AppData', 'Local')
   }
 
-  const configDir = pathApi.join(configHome, SERVICE_NAME)
-  const dataDir = pathApi.join(dataHome, SERVICE_NAME)
+  const baseConfigDir = pathApi.join(configHome, SERVICE_NAME)
+  const baseDataDir = pathApi.join(dataHome, SERVICE_NAME)
+  const configDir = appId ? pathApi.join(baseConfigDir, 'apps', appId) : baseConfigDir
+  const dataDir = appId ? pathApi.join(baseDataDir, 'apps', appId) : baseDataDir
+  const startupValueName = appId ? STARTUP_VALUE_NAME + '-' + appId : STARTUP_VALUE_NAME
+  const startupPath = RUN_KEY + '\\' + startupValueName
+  const aumid = appId ? buildAppUserModelId(appId) : null
+  const identityRegistryKey = aumid ? APP_USER_MODEL_ID_REGISTRY_ROOT + '\\' + aumid : null
 
   return {
     home,
     configHome,
     dataHome,
+    appId: appId || null,
     configDir,
     configPath: pathApi.join(configDir, 'config.json'),
     dataDir,
     storage: pathApi.join(dataDir, 'receiver'),
     pidPath: pathApi.join(dataDir, 'helper.pid'),
+    iconPath: pathApi.join(dataDir, 'icon.png'),
     registryKey: RUN_KEY,
-    startupValueName: STARTUP_VALUE_NAME,
-    startupPath: STARTUP_PATH
+    startupValueName,
+    startupPath,
+    aumid,
+    identityRegistryKey
   }
 }
 
@@ -90,12 +111,19 @@ function popupIcon (notification) {
   return notification && notification.priority === 'high' ? 'Warning' : 'Info'
 }
 
-function buildPopupEnv (notification) {
-  return {
+function buildPopupEnv (notification, identity = {}) {
+  const env = {
     [POPUP_ENV_KEYS.title]: popupTitle(notification),
     [POPUP_ENV_KEYS.body]: popupBody(notification),
     [POPUP_ENV_KEYS.icon]: popupIcon(notification)
   }
+  if (identity && typeof identity.appUserModelId === 'string' && identity.appUserModelId.length > 0) {
+    env[POPUP_ENV_KEYS.APP_USER_MODEL_ID] = identity.appUserModelId
+  }
+  if (identity && identity.requireIdentity === true) {
+    env[POPUP_ENV_KEYS.REQUIRE_IDENTITY] = '1'
+  }
+  return env
 }
 
 function buildNotifyArgs (options = {}) {
@@ -121,13 +149,23 @@ function createNotifier (options = {}) {
   const baseEnv = options.env || process.env
   const scriptPath = options.scriptPath || DEFAULT_NOTIFY_SCRIPT
   const logger = options.logger || null
+  const appId = options.appId !== undefined ? validateAppId(options.appId) : undefined
+  const customIdentity = appId !== undefined && (options.appName !== undefined || options.icon !== undefined)
+  const customAumid = customIdentity ? buildAppUserModelId(appId) : null
+  const settingAumid = customAumid || POWERSHELL_APP_USER_MODEL_ID
 
   if (logger && typeof logger.info === 'function') {
-    logger.info(
-      'hypernotification helper Windows notifier setting: powershell=' + command +
-      ' appUserModelId=' + POWERSHELL_APP_USER_MODEL_ID +
-      ' script=' + scriptPath
-    )
+    let line = 'hypernotification helper Windows notifier setting: powershell=' + command +
+      ' appUserModelId=' + settingAumid
+    if (customIdentity) {
+      line += ' appId=' + appId
+      if (typeof options.appName === 'string' && options.appName.length > 0) {
+        line += ' appName=' + options.appName
+      }
+      line += ' fallbackAppUserModelId=' + POWERSHELL_APP_USER_MODEL_ID + ' customIdentity=true'
+    }
+    line += ' script=' + scriptPath
+    logger.info(line)
   }
 
   function logError (message) {
@@ -136,18 +174,24 @@ function createNotifier (options = {}) {
     }
   }
 
-  async function notify (notification) {
+  function logWarning (message) {
+    if (logger && typeof logger.warn === 'function') {
+      logger.warn('hypernotification helper Windows notifier warning: ' + message)
+    }
+  }
+
+  function runOnce (notification, identity) {
     const args = buildNotifyArgs({ scriptPath })
-    const env = { ...baseEnv, ...buildPopupEnv(notification) }
-    await new Promise((resolve, reject) => {
+    const env = { ...baseEnv, ...buildPopupEnv(notification, identity) }
+    return new Promise((resolve, reject) => {
       let settled = false
       let stdout = ''
       let stderr = ''
-      const finish = (err) => {
+      const finish = (err, result) => {
         if (settled) return
         settled = true
         if (err) reject(err)
-        else resolve()
+        else resolve(result)
       }
       const append = (current, chunk) => {
         const text = typeof chunk === 'string'
@@ -204,7 +248,7 @@ function createNotifier (options = {}) {
         const output = combinedOutput()
         if (code === 0) {
           if (output) logError('PowerShell output: ' + output)
-          finish(null)
+          finish(null, { stdout: stdout.trim(), stderr: stderr.trim() })
           return
         }
         const status = signal ? 'signal ' + signal : 'code ' + code
@@ -213,6 +257,30 @@ function createNotifier (options = {}) {
         finish(createError('NOTIFY_FAILED', message))
       })
     })
+  }
+
+  async function notify (notification) {
+    if (!customIdentity) {
+      await runOnce(notification, null)
+      return
+    }
+
+    try {
+      const result = await runOnce(notification, {
+        appUserModelId: customAumid,
+        requireIdentity: true
+      })
+      if (result && result.stderr) {
+        throw createError('NOTIFY_FAILED', 'custom identity popup wrote to stderr: ' + result.stderr)
+      }
+    } catch (err) {
+      logWarning(
+        'POPUP_IDENTITY_FALLBACK appId=' + appId +
+        ' falling back to ' + POWERSHELL_APP_USER_MODEL_ID + ': ' +
+        ((err && err.message) || String(err))
+      )
+      await runOnce(notification, null)
+    }
   }
 
   return { notify }
@@ -313,10 +381,22 @@ function parseRegistryQuery (stdout, valueName) {
   return null
 }
 
-async function queryStartupEntry (runCommand) {
+function parseRegistryValues (stdout) {
+  const values = {}
+  const lines = String(stdout || '').split(/\r?\n/)
+  for (const line of lines) {
+    const match = line.trim().match(/^(\S+)\s+(REG_\w+)\s+(.*)$/)
+    if (!match) continue
+    if (match[2].toUpperCase() !== 'REG_SZ') continue
+    values[match[1]] = match[3].trim()
+  }
+  return values
+}
+
+async function queryStartupEntry (runCommand, valueName = STARTUP_VALUE_NAME) {
   let result
   try {
-    result = await runCommand('reg.exe', ['query', RUN_KEY, '/v', STARTUP_VALUE_NAME])
+    result = await runCommand('reg.exe', ['query', RUN_KEY, '/v', valueName])
   } catch (err) {
     throw createError('SERVICE_COMMAND_FAILED', 'reg.exe query could not run', err)
   }
@@ -332,8 +412,95 @@ async function queryStartupEntry (runCommand) {
     )
   }
 
-  const commandLine = parseRegistryQuery(result.stdout, STARTUP_VALUE_NAME)
+  const commandLine = parseRegistryQuery(result.stdout, valueName)
   return { exists: commandLine !== null, commandLine }
+}
+
+async function queryRegistryKey (runCommand, registryKey) {
+  let result
+  try {
+    result = await runCommand('reg.exe', ['query', registryKey])
+  } catch (err) {
+    throw createError('SERVICE_COMMAND_FAILED', 'reg.exe query could not run', err)
+  }
+  if (result && result.code === 1) {
+    return { exists: false, values: {} }
+  }
+  if (!result || result.code !== 0) {
+    const detail = result && result.stderr ? ': ' + String(result.stderr).trim() : ''
+    throw createError(
+      'SERVICE_COMMAND_FAILED',
+      'reg.exe query failed with code ' + (result ? result.code : 'unknown') + detail
+    )
+  }
+  return { exists: true, values: parseRegistryValues(result.stdout) }
+}
+
+async function syncWindowsIdentity (runCommand, paths, config) {
+  if (!paths.identityRegistryKey) return
+  const registryKey = paths.identityRegistryKey
+  const custom = isCustomIdentity(config)
+
+  try {
+    if (custom) {
+      const existing = await queryRegistryKey(runCommand, registryKey)
+      if (existing.exists) {
+        await runCommandChecked(
+          runCommand,
+          'reg.exe',
+          ['delete', registryKey, '/f'],
+          'replace app identity'
+        )
+      }
+      if (config.appName !== undefined) {
+        await runCommandChecked(
+          runCommand,
+          'reg.exe',
+          ['add', registryKey, '/v', 'DisplayName', '/t', 'REG_SZ', '/d', config.appName, '/f'],
+          'register app display name'
+        )
+      }
+      if (config.icon !== undefined) {
+        await runCommandChecked(
+          runCommand,
+          'reg.exe',
+          ['add', registryKey, '/v', 'IconUri', '/t', 'REG_SZ', '/d', config.icon, '/f'],
+          'register app icon'
+        )
+      }
+      const readback = await queryRegistryKey(runCommand, registryKey)
+      if (!readback.exists) {
+        throw new Error('identity registry key is missing after write')
+      }
+      if (config.appName !== undefined && readback.values.DisplayName !== config.appName) {
+        throw new Error('DisplayName readback mismatch')
+      }
+      if (config.icon !== undefined && readback.values.IconUri !== config.icon) {
+        throw new Error('IconUri readback mismatch')
+      }
+      return
+    }
+
+    const existing = await queryRegistryKey(runCommand, registryKey)
+    if (existing.exists) {
+      await runCommandChecked(
+        runCommand,
+        'reg.exe',
+        ['delete', registryKey, '/f'],
+        'remove obsolete app identity'
+      )
+    }
+  } catch (err) {
+    try {
+      await runCommand('reg.exe', ['delete', registryKey, '/f'])
+    } catch {}
+    if (err && err.code === 'POPUP_IDENTITY_FAILED') throw err
+    throw createError(
+      'POPUP_IDENTITY_FAILED',
+      'could not register Windows app identity: ' + ((err && err.message) || String(err)),
+      err
+    )
+  }
 }
 
 async function runCommandChecked (runCommand, command, args, description) {
@@ -369,6 +536,20 @@ async function pathExists (filePath) {
 async function writeFileMode (filePath, data, mode) {
   await fs.writeFile(filePath, data, { encoding: 'utf8', mode })
   await fs.chmod(filePath, mode)
+}
+
+async function writeBinaryFileMode (filePath, data, mode) {
+  await fs.writeFile(filePath, data, { mode })
+  await fs.chmod(filePath, mode)
+}
+
+async function loadConfigIfPresent (filePath, options) {
+  try {
+    return await loadHelperConfig(filePath, options)
+  } catch (err) {
+    if (err && err.code === 'HELPER_CONFIG_NOT_FOUND') return null
+    return null
+  }
 }
 
 async function readPidFile (paths) {
@@ -455,12 +636,18 @@ function readInstallInput (input) {
 async function installHelper (input, options = {}) {
   const env = options.env || process.env
   const pathApi = options.pathApi || path.win32
-  const paths = options.paths || resolveHelperPaths({ env, pathApi })
+  const installInput = readInstallInput(input)
+  const identity = validateIdentityInput(installInput, { pathApi })
+  const iconBuffer = identity.iconSource !== undefined
+    ? await validateIconFile(identity.iconSource, { pathApi })
+    : null
+  const paths = options.paths || resolveHelperPaths({ env, pathApi, appId: identity.appId })
   const runCommand = options.runCommand || createWindowsCommandRunner({ env })
   const spawnImpl = options.spawn || spawn
   const nodePath = options.nodePath || process.execPath
   const daemonPath = options.daemonPath || DEFAULT_DAEMON_PATH
-  const installInput = readInstallInput(input)
+  const iconPath = paths.iconPath || pathApi.join(paths.dataDir || pathApi.dirname(paths.storage), 'icon.png')
+  const previousConfig = await loadConfigIfPresent(paths.configPath, { platform: 'win32', pathApi })
 
   const rawConfig = {
     v: 1,
@@ -473,6 +660,9 @@ async function installHelper (input, options = {}) {
   if (Object.prototype.hasOwnProperty.call(installInput, 'appStorage') && installInput.appStorage !== undefined) {
     rawConfig.appStorage = installInput.appStorage
   }
+  if (identity.appId !== undefined) rawConfig.appId = identity.appId
+  if (identity.appName !== undefined) rawConfig.appName = identity.appName
+  if (iconBuffer !== null) rawConfig.icon = iconPath
 
   const config = validateHelperConfig(rawConfig, { platform: 'win32', pathApi })
   const commandLine = buildStartupCommand({
@@ -482,7 +672,7 @@ async function installHelper (input, options = {}) {
     pathApi
   })
 
-  const existing = await queryStartupEntry(runCommand)
+  const existing = await queryStartupEntry(runCommand, paths.startupValueName)
   const shared = {
     runCommand,
     isProcessRunning: options.isProcessRunning
@@ -495,23 +685,62 @@ async function installHelper (input, options = {}) {
   await fs.mkdir(config.storage, { recursive: true, mode: 0o700 })
   await fs.mkdir(paths.dataDir, { recursive: true, mode: 0o700 })
 
-  await writeFileMode(paths.configPath, JSON.stringify(config, null, 2) + '\n', 0o600)
-  await runCommandChecked(
-    runCommand,
-    'reg.exe',
-    ['add', RUN_KEY, '/v', STARTUP_VALUE_NAME, '/t', 'REG_SZ', '/d', commandLine, '/f'],
-    'register login startup'
-  )
+  let iconWritten = false
+  if (iconBuffer !== null) {
+    await writeBinaryFileMode(iconPath, iconBuffer, 0o600)
+    iconWritten = true
+  }
 
-  const pid = await startDaemon({
-    nodePath,
-    daemonPath,
-    env,
-    spawn: spawnImpl
-  }, paths)
-  await writeFileMode(paths.pidPath, String(pid), 0o600)
+  if (identity.appId !== undefined) {
+    try {
+      await syncWindowsIdentity(runCommand, paths, config)
+    } catch (err) {
+      if (iconWritten) await fs.rm(iconPath, { force: true })
+      throw err
+    }
+  }
 
-  return {
+  let startupWritten = false
+  try {
+    await writeFileMode(paths.configPath, JSON.stringify(config, null, 2) + '\n', 0o600)
+    await runCommandChecked(
+      runCommand,
+      'reg.exe',
+      ['add', RUN_KEY, '/v', paths.startupValueName, '/t', 'REG_SZ', '/d', commandLine, '/f'],
+      'register login startup'
+    )
+    startupWritten = true
+
+    const pid = await startDaemon({
+      nodePath,
+      daemonPath,
+      env,
+      spawn: spawnImpl
+    }, paths)
+    await writeFileMode(paths.pidPath, String(pid), 0o600)
+  } catch (err) {
+    if (identity.appId !== undefined) {
+      if (paths.identityRegistryKey) {
+        try {
+          await runCommand('reg.exe', ['delete', paths.identityRegistryKey, '/f'])
+        } catch {}
+      }
+      if (iconWritten) await fs.rm(iconPath, { force: true })
+      await fs.rm(paths.configPath, { force: true })
+      if (startupWritten) {
+        try {
+          await runCommand('reg.exe', ['delete', RUN_KEY, '/v', paths.startupValueName, '/f'])
+        } catch {}
+      }
+    }
+    throw err
+  }
+
+  if (identity.appId !== undefined && iconBuffer === null && previousConfig && previousConfig.icon) {
+    await fs.rm(iconPath, { force: true })
+  }
+
+  const result = {
     ok: true,
     service: SERVICE_NAME,
     keySummary: summarizeKey(config.key),
@@ -523,23 +752,32 @@ async function installHelper (input, options = {}) {
     startupCommand: commandLine,
     restarted: existing.exists
   }
+  if (identity.appId !== undefined) {
+    result.appId = config.appId
+    result.appName = config.appName !== undefined ? config.appName : null
+    result.identity = isCustomIdentity(config) ? 'custom' : 'fallback'
+  }
+  return result
 }
 
 async function stopHelper (options = {}) {
   const env = options.env || process.env
   const pathApi = options.pathApi || path.win32
-  const paths = options.paths || resolveHelperPaths({ env, pathApi })
+  const appId = options.appId !== undefined ? validateAppId(options.appId) : undefined
+  const paths = options.paths || resolveHelperPaths({ env, pathApi, appId })
   const runCommand = options.runCommand || createWindowsCommandRunner({ env })
 
-  const entry = await queryStartupEntry(runCommand)
+  const entry = await queryStartupEntry(runCommand, paths.startupValueName)
   if (!entry.exists) {
-    return {
+    const result = {
       stopped: false,
       state: 'not-installed',
       configPath: paths.configPath,
       startupPath: paths.startupPath,
       storage: paths.storage
     }
+    if (appId !== undefined) result.appId = appId
+    return result
   }
 
   await stopRunningProcess({
@@ -547,19 +785,22 @@ async function stopHelper (options = {}) {
     isProcessRunning: options.isProcessRunning
   }, paths)
 
-  return {
+  const result = {
     stopped: true,
     state: 'inactive',
     configPath: paths.configPath,
     startupPath: paths.startupPath,
     storage: paths.storage
   }
+  if (appId !== undefined) result.appId = appId
+  return result
 }
 
 async function getHelperStatus (options = {}) {
   const env = options.env || process.env
   const pathApi = options.pathApi || path.win32
-  const paths = options.paths || resolveHelperPaths({ env, pathApi })
+  const appId = options.appId !== undefined ? validateAppId(options.appId) : undefined
+  const paths = options.paths || resolveHelperPaths({ env, pathApi, appId })
   const runCommand = options.runCommand || createWindowsCommandRunner({ env })
   const isProcessRunning = typeof options.isProcessRunning === 'function'
     ? options.isProcessRunning
@@ -567,7 +808,7 @@ async function getHelperStatus (options = {}) {
 
   let entry = { exists: false, commandLine: null }
   try {
-    entry = await queryStartupEntry(runCommand)
+    entry = await queryStartupEntry(runCommand, paths.startupValueName)
   } catch {
     entry = { exists: false, commandLine: null }
   }
@@ -592,7 +833,7 @@ async function getHelperStatus (options = {}) {
     }
   }
 
-  return {
+  const result = {
     state,
     installed: entry.exists,
     keySummary: config ? summarizeKey(config.key) : null,
@@ -604,6 +845,13 @@ async function getHelperStatus (options = {}) {
     startupCommand: entry.exists ? entry.commandLine : null,
     configStatus
   }
+  if (appId !== undefined || (config && config.appId !== undefined)) {
+    result.appId = appId !== undefined ? appId : config.appId
+    result.appName = config && config.appName !== undefined ? config.appName : null
+    result.identity = isCustomIdentity(config) ? 'custom' : 'fallback'
+    if (isCustomIdentity(config)) result.aumid = paths.aumid
+  }
+  return result
 }
 
 async function removeFileIfExists (filePath) {
@@ -615,7 +863,8 @@ async function removeFileIfExists (filePath) {
 async function uninstallHelper (options = {}) {
   const env = options.env || process.env
   const pathApi = options.pathApi || path.win32
-  const paths = options.paths || resolveHelperPaths({ env, pathApi })
+  const appId = options.appId !== undefined ? validateAppId(options.appId) : undefined
+  const paths = options.paths || resolveHelperPaths({ env, pathApi, appId })
   const runCommand = options.runCommand || createWindowsCommandRunner({ env })
   const purge = options.purge === true
 
@@ -629,7 +878,7 @@ async function uninstallHelper (options = {}) {
   }
 
   const storagePath = config ? config.storage : paths.storage
-  const entry = await queryStartupEntry(runCommand)
+  const entry = await queryStartupEntry(runCommand, paths.startupValueName)
   const entryExisted = entry.exists
 
   if (entryExisted) {
@@ -640,29 +889,51 @@ async function uninstallHelper (options = {}) {
     await runCommandChecked(
       runCommand,
       'reg.exe',
-      ['delete', RUN_KEY, '/v', STARTUP_VALUE_NAME, '/f'],
+      ['delete', RUN_KEY, '/v', paths.startupValueName, '/f'],
       'remove login startup'
     )
   }
 
+  let removedIdentity = false
+  if (appId !== undefined && paths.identityRegistryKey) {
+    const identityEntry = await queryRegistryKey(runCommand, paths.identityRegistryKey)
+    if (identityEntry.exists) {
+      await runCommandChecked(
+        runCommand,
+        'reg.exe',
+        ['delete', paths.identityRegistryKey, '/f'],
+        'remove app identity'
+      )
+      removedIdentity = true
+    }
+  }
+
   const removedConfig = await removeFileIfExists(paths.configPath)
+  let removedIcon = false
+  if (appId !== undefined && paths.iconPath) {
+    removedIcon = await removeFileIfExists(paths.iconPath)
+  }
   let purgedStorage = false
   if (purge) {
     purgedStorage = await pathExists(storagePath)
     await fs.rm(storagePath, { recursive: true, force: true })
   }
 
-  return {
+  const result = {
     ok: true,
     service: SERVICE_NAME,
     removedStartup: entryExisted,
+    removedIdentity,
     removedConfig,
+    removedIcon,
     purgedStorage,
     storagePreserved: !purge,
     storage: storagePath,
     configPath: paths.configPath,
     startupPath: paths.startupPath
   }
+  if (appId !== undefined) result.appId = appId
+  return result
 }
 
 function createWin32Adapter (options = {}) {
@@ -684,6 +955,8 @@ module.exports = {
   STARTUP_VALUE_NAME,
   RUN_KEY,
   STARTUP_PATH,
+  APP_USER_MODEL_ID_REGISTRY_ROOT,
+  POPUP_ENV_KEYS,
   DEFAULT_DAEMON_PATH,
   DEFAULT_NOTIFY_SCRIPT,
   DEFAULT_POWERSHELL,
@@ -697,6 +970,7 @@ module.exports = {
   buildStartupCommand,
   createWindowsCommandRunner,
   parseRegistryQuery,
+  parseRegistryValues,
   installHelper,
   stopHelper,
   getHelperStatus,
