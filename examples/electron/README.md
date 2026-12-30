@@ -34,6 +34,10 @@ renderer/app.js <-> window.bridge (preload.js)
    npm install hypernotification
    ```
 
+   If the package is not published to your registry, install a local clone or tarball instead
+   (for example `npm install ../hypernotification`); see
+   [Installation](../../docs/installation.md).
+
 3. Replace the template worker, main process, preload, and renderer files with the
    corresponding files from this folder:
 

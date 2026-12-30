@@ -2,7 +2,9 @@
 
 This guide uses simple English. It shows how to install the package, send and receive
 notifications, and turn desktop notifications on and off from your own app code. You do not
-run helper commands by hand; your app calls one function.
+run helper commands by hand; your app calls one function. For the complete API, helper/CLI
+reference, platform setup, and architecture, see the
+[documentation index](docs/index.md).
 
 ## 1. Install
 

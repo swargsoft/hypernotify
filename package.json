@@ -26,6 +26,7 @@
     "src",
     "helper",
     "examples",
+    "docs",
     "README.md",
     "USAGE.md",
     "CHANGELOG.md"
