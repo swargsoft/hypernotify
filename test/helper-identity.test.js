@@ -878,7 +878,6 @@ test('helper-identity: Linux notify-send uses app name and copied icon only when
   })
   await legacy.notify(notification)
   t.alike(legacyCalls[0].args, [
-    '--app-name=Hypernotification',
     '--urgency=normal',
     '--',
     'Title',

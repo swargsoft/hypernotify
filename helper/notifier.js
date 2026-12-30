@@ -25,10 +25,10 @@ function buildArgs (notification, identity = {}) {
   const body = notification && typeof notification.body === 'string' && notification.body.length > 0
     ? notification.body
     : fallbackBody
-  const appName = identity && typeof identity.appName === 'string' && identity.appName.length > 0
-    ? identity.appName
-    : APP_NAME
-  const args = ['--app-name=' + appName]
+  const args = []
+  if (identity && typeof identity.appName === 'string' && identity.appName.length > 0) {
+    args.push('--app-name=' + identity.appName)
+  }
   if (identity && typeof identity.icon === 'string' && identity.icon.length > 0) {
     args.push('--icon=' + identity.icon)
   }

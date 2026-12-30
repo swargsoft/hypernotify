@@ -599,3 +599,80 @@ test('helper-service: CLI main can report status without touching systemd when n
     await removeDir(dir)
   }
 })
+
+test('helper-service: failed systemctl install rolls back config, icon and unit files', async function (t) {
+  const dir = await makeTempDir('hypernotification-service-rollback-')
+  const env = { HYPERNOTIFICATION_HELPER_HOME: dir }
+  const paths = resolveHelperPaths({ env, appId: 'rollback-app' })
+  const iconA = path.join(dir, 'a.png')
+  const iconB = path.join(dir, 'b.png')
+  const png = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    Buffer.from('rollback-png-a', 'utf8')
+  ])
+  const pngB = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    Buffer.from('rollback-png-b', 'utf8')
+  ])
+  await fs.writeFile(iconA, png)
+  await fs.writeFile(iconB, pngB)
+
+  try {
+    for (const failOn of ['daemon-reload', 'enable', 'start']) {
+      let failed = false
+      const failing = fakeSystemctl((args) => {
+        if (!failed && args[1] === failOn) {
+          failed = true
+          return { code: 1, stdout: '', stderr: 'systemctl denied' }
+        }
+        return { code: 0, stdout: '', stderr: '' }
+      })
+      t.is(
+        await expectCode(installHelper({
+          key: KEY,
+          appId: 'rollback-app',
+          appName: 'Rollback App',
+          icon: iconA
+        }, { env, runSystemctl: failing.run }), 'SERVICE_COMMAND_FAILED'),
+        null,
+        'fails on ' + failOn
+      )
+      t.is(await exists(paths.configPath), false, 'no config left after failure on ' + failOn)
+      t.is(await exists(paths.unitPath), false, 'no unit left after failure on ' + failOn)
+      t.is(await exists(paths.iconPath), false, 'no icon left after failure on ' + failOn)
+    }
+
+    const ok = fakeSystemctl()
+    await installHelper({
+      key: KEY,
+      appId: 'rollback-app',
+      appName: 'Rollback App',
+      icon: iconA
+    }, { env, runSystemctl: ok.run })
+    const originalConfig = await fs.readFile(paths.configPath, 'utf8')
+    const originalUnit = await fs.readFile(paths.unitPath, 'utf8')
+
+    let reinstallFailed = false
+    const failRestart = fakeSystemctl((args) => {
+      if (!reinstallFailed && args[1] === 'restart') {
+        reinstallFailed = true
+        return { code: 1, stdout: '', stderr: 'restart denied' }
+      }
+      return { code: 0, stdout: '', stderr: '' }
+    })
+    t.is(
+      await expectCode(installHelper({
+        key: KEY2,
+        appId: 'rollback-app',
+        appName: 'Rollback App 2',
+        icon: iconB
+      }, { env, runSystemctl: failRestart.run }), 'SERVICE_COMMAND_FAILED'),
+      null
+    )
+    t.is(await fs.readFile(paths.configPath, 'utf8'), originalConfig, 'previous config restored')
+    t.is(await fs.readFile(paths.unitPath, 'utf8'), originalUnit, 'previous unit restored')
+    t.alike(await fs.readFile(paths.iconPath), png, 'previous icon restored')
+  } finally {
+    await removeDir(dir)
+  }
+})

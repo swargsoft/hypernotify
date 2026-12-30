@@ -41,7 +41,6 @@ test('helper-notifier: builds safe notify-send arguments and priority urgency', 
   const call = fake.calls[0]
   t.is(call.command, 'notify-send')
   t.alike(call.args, [
-    '--app-name=Hypernotification',
     '--urgency=critical',
     '--',
     '-Build finished',
@@ -68,7 +67,6 @@ test('helper-notifier: falls back to notification type when body is empty', asyn
   const call = fake.calls[0]
   t.is(call.command, '/usr/bin/notify-send')
   t.alike(call.args, [
-    '--app-name=Hypernotification',
     '--urgency=low',
     '--',
     'Hello',
@@ -93,4 +91,48 @@ test('helper-notifier: reports spawn and non-zero exit failures as NOTIFY_FAILED
   )
   t.is(error && error.code, 'NOTIFY_FAILED')
   t.is(error && error.cause, spawnError)
+})
+
+test('helper-notifier: legacy popup keeps original notify-send arguments when no identity is configured', async function (t) {
+  const fake = fakeSpawn()
+  const notifier = createNotifier({ spawn: fake.spawn })
+  await notifier.notify({ type: 'message', title: 'Hello', body: 'Body', priority: 'normal' })
+  t.alike(fake.calls[0].args, [
+    '--urgency=normal',
+    '--',
+    'Hello',
+    'Body'
+  ], 'no --app-name or --icon for legacy helper')
+})
+
+test('helper-notifier: named app passes only configured app name and icon arguments', async function (t) {
+  const nameOnly = fakeSpawn()
+  await createNotifier({ spawn: nameOnly.spawn, appName: 'Build App' }).notify({
+    type: 'message',
+    title: 'T',
+    body: 'B',
+    priority: 'low'
+  })
+  t.alike(nameOnly.calls[0].args, [
+    '--app-name=Build App',
+    '--urgency=low',
+    '--',
+    'T',
+    'B'
+  ])
+
+  const iconOnly = fakeSpawn()
+  await createNotifier({ spawn: iconOnly.spawn, icon: '/tmp/icon.png' }).notify({
+    type: 'message',
+    title: 'T',
+    body: 'B',
+    priority: 'normal'
+  })
+  t.alike(iconOnly.calls[0].args, [
+    '--icon=/tmp/icon.png',
+    '--urgency=normal',
+    '--',
+    'T',
+    'B'
+  ])
 })

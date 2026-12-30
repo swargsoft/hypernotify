@@ -32,24 +32,19 @@ function silentLogger () {
   }
 }
 
-test('helper-platform: selects Linux and Windows adapters automatically and rejects unsupported platforms', function (t) {
-  t.alike(PLATFORMS, ['linux', 'win32'])
+test('helper-platform: selects Linux, Windows and macOS adapters automatically and rejects unsupported platforms', function (t) {
+  t.alike(PLATFORMS, ['linux', 'win32', 'darwin'])
 
-  const linux = getPlatformAdapter('linux')
-  t.is(linux.platform, 'linux')
-  t.is(linux.serviceName, 'hypernotification-helper')
-  for (const name of ['resolveHelperPaths', 'createNotifier', 'installHelper', 'stopHelper', 'getHelperStatus', 'uninstallHelper']) {
-    t.is(typeof linux[name], 'function', 'linux adapter exposes ' + name)
+  for (const platform of ['linux', 'win32', 'darwin']) {
+    const adapter = getPlatformAdapter(platform)
+    t.is(adapter.platform, platform)
+    t.is(adapter.serviceName, 'hypernotification-helper')
+    for (const name of ['resolveHelperPaths', 'createNotifier', 'installHelper', 'stopHelper', 'getHelperStatus', 'uninstallHelper']) {
+      t.is(typeof adapter[name], 'function', platform + ' adapter exposes ' + name)
+    }
   }
 
-  const win32 = getPlatformAdapter('win32')
-  t.is(win32.platform, 'win32')
-  t.is(win32.serviceName, 'hypernotification-helper')
-  for (const name of ['resolveHelperPaths', 'createNotifier', 'installHelper', 'stopHelper', 'getHelperStatus', 'uninstallHelper']) {
-    t.is(typeof win32[name], 'function', 'win32 adapter exposes ' + name)
-  }
-
-  for (const platform of ['darwin', 'freebsd', 'aix']) {
+  for (const platform of ['freebsd', 'aix']) {
     t.is(expectThrowCode(() => getPlatformAdapter(platform), 'UNSUPPORTED_PLATFORM'), null, platform)
   }
 })

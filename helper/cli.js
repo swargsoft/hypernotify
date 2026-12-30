@@ -170,7 +170,8 @@ function serviceOptions (options) {
     'spawn',
     'isProcessRunning',
     'nodePath',
-    'daemonPath'
+    'daemonPath',
+    'uid'
   ]) {
     if (options[name] !== undefined) result[name] = options[name]
   }

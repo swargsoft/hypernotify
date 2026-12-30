@@ -5,8 +5,9 @@ native Windows helper implemented with the confirmed WinRT toast method using bu
 PowerShell's AppUserModelID (no shortcut); Windows popup is tested on real Windows and working,
 Windows login startup is tested on real Windows and passed (after signing back in, the popup
 appeared without running `install` again), Linux popup on WSL2 failed (notification service did
-not start) and is not tested on a real Linux desktop, and macOS is not implemented yet;
-M10b–M10c awaiting user approval**. Version remains **0.1.0**; not published and not bumped.
+not start) and Linux desktop popup/login startup are not tested on a real desktop, and macOS M10b
+is implemented with fake-runner tests only and not tested on a real Mac; **M10c awaiting user
+approval**. Version remains **0.1.0**; not published and not bumped.
 All core milestones M1–M8 and extension milestones M9–M10 are complete for Linux. M10a adds the
 platform adapter abstraction and native Windows adapter; the full Brittle suite passes (75/75
 tests, 879/879 asserts) on the Linux host against the local loopback HyperDHT testnet plus
@@ -16,16 +17,19 @@ without error and showed no popup, so both were rejected. A WinRT toast using th
 Windows PowerShell AppUserModelID `{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe`
 was implemented in the helper with no shortcut creation; Windows popup is tested on real Windows
 and working, and Windows login startup is tested on real Windows and passed (after signing back
-in, the popup appeared without running `install` again). M10b (macOS helper) and M10c
-(cross-platform GitHub Actions plus README test-status separation) remain **proposed and not
+in, the popup appeared without running `install` again). M10b (macOS helper) is **implemented**
+with fake `osascript`/`launchctl` runner tests on the Linux host and is **not tested on a real Mac**;
+M10c (cross-platform GitHub Actions plus README test-status separation) remains **proposed and not
 implemented**; M11 optional mobile blind-push stays in the plan for later and is deferred until
 after M10a–M10c are approved and complete. M12 (per-app helper identity with `--app-id`,
 `--app-name`, `--icon`, isolated per-app config/storage/PID/startup, and Windows custom popup
 identity via `HKCU\Software\Classes\AppUserModelId\<id>` `DisplayName`/`IconUri` while keeping
 the current built-in PowerShell popup as fallback) is **implemented** after approval (real-Windows registry test showed the custom name/icon toast);
 the user then tested two apps with custom identity on real Windows and it worked, so the full
-two-app helper flow is verified on real Windows. Work proceeds one milestone at a
-time and stops for review after each.
+two-app helper flow is verified on real Windows. Simple app-facing helper calls
+(`helper.enable`, `helper.disable`, `helper.status`), Electron `ELECTRON_RUN_AS_NODE` daemon
+startup (fake-runner tests only, not tested in a real Electron app) and `USAGE.md` are added in
+the current review round. Work proceeds one milestone at a time and stops for review after each.
 
 Current real-OS verification status:
 - Windows popup: tested on real Windows, working.
@@ -36,10 +40,11 @@ Current real-OS verification status:
   the custom icon.
 - Windows two-app custom helper identity (M12): the user tested two apps with custom identity on
   real Windows and it worked; full two-app helper flow verified on real Windows.
-- Linux popup on WSL2: failed (notification service did not start). Not tested on a real Linux
-  desktop.
+- Linux popup on WSL2: failed (notification service did not start). Linux desktop popup and login
+  startup: not tested on a real desktop.
 - Packaged Electron apps: untested.
-- macOS: not implemented yet.
+- macOS (M10b): implemented with fake `osascript`/`launchctl` runner tests on the Linux host; not
+  tested on a real Mac (no real popup, LaunchAgent, or logout/login verification yet).
 
 Target initial version: **0.1.0**. The version will not be bumped or published without approval.
 
@@ -53,8 +58,9 @@ the operating system that runs its own `Hypernotification` receiver in its own s
 running after the app quits, starts at login, shows native OS popups, and has
 install/stop/status/uninstall commands. M9–M10 implement Linux (`systemd --user`,
 `notify-send`); M10a adds automatic adapter selection and a **native Windows** adapter (no WSL
-required; WSL2 is only the user's terminal). The **macOS** adapter (M10b) and GitHub Actions
-coverage for all three (M10c) remain planned. The app and helper must never open the same storage
+required; WSL2 is only the user's terminal). The **macOS** adapter (M10b) is implemented (fake
+runner tests only, not tested on a real Mac); GitHub Actions coverage for all three (M10c) remains
+planned. The app and helper must never open the same storage
 together. Optional blind-push support for mobile (M11) remains a separate helper module and
 guide using `blind-peering`, `blind-peer`, `blind-push`, and a dry-run `blind-push-gateway` on a
 local testnet; no mobile credentials are stored in this repo.
@@ -553,10 +559,13 @@ node helper/cli.js uninstall --app-id <id> [--purge]
       popup appeared without running `install` again.
   - GitHub Actions CI/README test-status work for Windows remains M10c; do not claim real Windows
     verification from Linux-host fake tests.
-- **Planned macOS paths and mechanisms (M10b, awaiting approval):** macOS is not implemented
-  yet. Each platform adapter owns its config/data/startup paths under the user profile, with
-  `HYPERNOTIFICATION_HELPER_HOME` retained as the isolated test override. Confirm exact macOS
-  mechanisms during M10b; do not reuse Linux systemd or WSL for macOS.
+- **macOS paths and mechanisms (M10b, implemented; not tested on a real Mac):** each platform
+  adapter owns its config/data/startup paths under the user profile, with
+  `HYPERNOTIFICATION_HELPER_HOME` retained as the isolated test override. `darwin` uses
+  `~/Library/Application Support/hypernotification-helper/` and `~/Library/LaunchAgents/`,
+  `/usr/bin/osascript display notification`, and modern `launchctl` (`bootstrap`/`bootout`/`print`
+  with `gui/<uid>` targets). Custom Notification Center sender name/icon are not possible with
+  `osascript`; `--app-name` is the subtitle and `--icon` is stored/copied but not displayed.
 
 ### Per-app helper identity and Windows name/icon (M12 — implemented, verified on real Windows)
 
@@ -650,9 +659,10 @@ legacy paths/names are unchanged when `appId` is omitted.
     values/key and copied icon.
   - `HYPERNOTIFICATION_HELPER_HOME` override maps isolated config/data under the same per-app
     subdirs.
-- **macOS (not implemented; M10b must honor this contract if approved):** per-app paths under the
-  user's Application Support/config area and a unique LaunchAgent label/job per app id; do not
-  invent or start macOS work in M12.
+- **macOS (M10b implemented; not tested on a real Mac):** per-app paths under
+  `~/Library/Application Support/hypernotification-helper/apps/<app-id>/` and a unique LaunchAgent
+  label `hypernotification-helper-<app-id>` per app id; `--app-name` is the notification subtitle
+  and `--icon` is validated/copied but not displayed (osascript sender limitation).
 - Config format remains `v: 1` with optional validated identity fields (`appId`, `appName`,
   `icon`); configs without them are legacy and continue to load. Unknown fields still reject.
   `appStorage` conflict checks still run per app; named apps must not resolve to the same config,
@@ -757,9 +767,9 @@ that AUMID, as validated on the user's real Windows laptop.
   `notify-send` arguments/priority mapping unchanged when omitted. Tests use the fake notifier
   runner; do not claim real Linux desktop verification (WSL2 popup failed and real Linux desktop
   is untested).
-- macOS is not implemented yet (M10b). When M10b is approved, it must honor the same app-id
-  isolation paths and use confirmed native notification/LaunchAgent mechanisms; do not start
-  M10b in M12.
+- macOS (M10b implemented; not tested on a real Mac) honors the same app-id isolation paths and
+  uses `/usr/bin/osascript display notification` plus per-app LaunchAgents; custom sender name/icon
+  are not possible with osascript (see macOS behavior in README).
 
 #### M12 tests, implementation order, and stop point
 
@@ -787,6 +797,34 @@ that AUMID, as validated on the user's real Windows laptop.
   examples, isolation, validation, Windows registry identity docs and fallback, and tested vs
   untested status. Do not commit, push, publish, install on the user's real machine, or change
   startup settings without explicit approval. Stop for review after M12.
+
+### Simple developer app API and USAGE.md (current round)
+
+- Add `helper.enable({ key, appId, appName?, icon?, types?, appStorage? }, options?)`,
+  `helper.disable({ appId?, purge? }, options?)`, and keep `helper.status({ appId? }, options?)`
+  on `require('hypernotification/helper')`, built on the existing adapter functions (no duplicated
+  helper logic):
+  - `enable` validates props and the icon PNG before any write, starts one helper with login
+    startup, is safe on every app start (unchanged options are a no-op; changed options restart
+    the single helper while keeping receiver storage; stopped/inactive helpers are restarted).
+  - `disable` stops that app's helper and removes config/startup; receiver storage is kept unless
+    `purge: true`.
+  - Clear `INVALID_ICON` messages include the path and say when the file is missing or not a
+    valid PNG.
+- Electron: when `process.versions.electron` is present, add `ELECTRON_RUN_AS_NODE=1` only to the
+  daemon environment (Linux `Environment=`, macOS plist `EnvironmentVariables`, Windows generated
+  PowerShell launcher for the `Run` value, and spawned daemon env) per Electron's official docs.
+  If the app disables Electron's `runAsNode` fuse, Electron ignores it; callers can pass a real
+  Node `nodePath` and unpacked `daemonPath`. Not tested in a real Electron app.
+- `npm install` and importing the module must not enable startup or start a helper; only an
+  explicit `enable`/`install` call does.
+- Tests first in `test/helper-simple-api.test.js`; do not delete or weaken existing tests. No new
+  dependencies; core `src/`, public core API, and version `0.1.0` unchanged.
+- Add `USAGE.md` (simple English, linked from `README.md`, included in package `files`): install,
+  sender code, receiver code, turning notifications on/off, table of every option (required,
+  default, limits), Electron example, OS support table, common problems (key mismatch, icon
+  errors, storage conflict, Linux/WSL2, macOS limitation, Electron fuse, Windows startup length,
+  offline catch-up). Every example must match the real code/workflow.
 
 ### Helper daemon and notifier (M9)
 
@@ -831,12 +869,13 @@ that AUMID, as validated on the user's real Windows laptop.
   named app instances; configs without those fields remain the legacy helper. See the M12
   section above for validation, paths, and Windows identity details.
 
-### Cross-platform helper extension (M10a adapter + Windows WinRT toast implemented; M10b–M10c awaiting approval)
+### Cross-platform helper extension (M10a + M10b adapters implemented; M10c awaiting approval)
 
 M9–M10 were Linux-only (`helper/notifier.js` used `notify-send` and `helper/service.js` used
 `systemd --user`). M10a refactors them behind a per-OS adapter contract and implements the
 native Windows adapter; keep the same CLI commands, config v1 shape, storage-separation checks,
-daemon behavior, and public core API on every OS. macOS remains planned for M10b.
+daemon behavior, and public core API on every OS. macOS (M10b) is implemented with fake-runner
+tests only and is not tested on a real Mac.
 
 - **Files:** add `helper/platform/index.js` (automatic selection from `process.platform`) plus
   `helper/platform/linux.js`, `helper/platform/win32.js`, and `helper/platform/darwin.js`.
@@ -859,12 +898,15 @@ daemon behavior, and public core API on every OS. macOS remains planned for M10b
   login startup is tested on real Windows and passed (after signing back in, the popup appeared
   without running `install` again). Linux popup on WSL2 failed (notification service did not
   start) and is not tested on a real Linux desktop.
-- **macOS adapter (`darwin`):** native macOS Notification Center popup and per-user LaunchAgent
-  login startup (`RunAtLoad`), using confirmed macOS tools/commands and `launchctl` lifecycle
-  operations. Use macOS user-profile config/data paths and `~/Library/LaunchAgents/` for the
-  LaunchAgent, with `HYPERNOTIFICATION_HELPER_HOME` override. Same command semantics, config v1,
-  storage separation, status, and no-full-key output. Confirm the exact notification and
-  `launchctl` commands during M10b; if unconfirmed, stop and ask.
+- **macOS adapter (`darwin`, M10b implemented; not tested on a real Mac):** native macOS
+  Notification Center popup via `/usr/bin/osascript display notification` and per-user LaunchAgent
+  login startup (`RunAtLoad`) in `~/Library/LaunchAgents/`, using modern `launchctl`
+  `bootstrap`/`bootout`/`print` with `gui/<uid>` targets (Apple's hosted `launchctl(1)` man page
+  404s; user approved using modern commands and verifying with `man launchctl` on the Mac).
+  User-profile config/data paths under `~/Library/Application Support/` with
+  `HYPERNOTIFICATION_HELPER_HOME` override. Same command semantics, config v1, storage separation,
+  status, and no-full-key output. Custom sender name/icon are not possible with osascript per Apple
+  docs: `--app-name` is the subtitle, `--icon` is validated/copied but not displayed.
 - **Safety:** popup/startup commands use argument arrays/fixed templates, never a shell; escape
   Windows command/startup quoting and macOS plist XML/paths correctly; handle titles/bodies with
   quotes, newlines, Unicode, and leading dashes. No credentials, no startup changes, and no real
@@ -1546,26 +1588,33 @@ done yet, then stop and wait for `continue` before starting the next milestone.
     Windows popup is tested on real Windows and working. Windows login startup is tested on real
     Windows and passed: after signing back in, the popup appeared without running `install`
     again. Linux popup on WSL2 failed (notification service did not start) and is not tested on a
-    real Linux desktop. macOS is not implemented yet.
+    real Linux desktop. macOS was not implemented yet at M10a (see M10b below).
 
-- [ ] **M10b — Native macOS helper adapter (awaiting user approval)**
-  - Write failing `helper-macos.test.js` first: macOS path resolution with isolated home,
-    native popup command/argument escaping/priority/title/body/fallback/error containment,
-    LaunchAgent plist generation (valid XML, escaped paths, absolute Node/daemon/config paths
-    with spaces, `RunAtLoad`, fixed label), fake `launchctl` runner
-    install/bootstrap/start/stop/status/uninstall(+purge), idempotency, bad input/storage
-    conflict before writes, and CLI output without full key.
-  - Implement `helper/platform/darwin.js`: native macOS Notification Center popup and per-user
-    LaunchAgent login startup under `~/Library/LaunchAgents/`, user-profile config/data paths
-    under `~/Library/Application Support/` (confirm exact paths/label during milestone),
+- [x] **M10b — Native macOS helper adapter (implemented; not tested on a real Mac)**
+  - Wrote `test/helper-macos.test.js` first: macOS path resolution with isolated home, native
+    popup command/argument/env escaping/title/body/fallback/error containment, LaunchAgent plist
+    generation (valid XML, escaped paths, absolute Node/daemon/config paths with spaces,
+    `RunAtLoad`, unique per-app label), fake `launchctl` runner
+    install/bootstrap/start/stop/status/uninstall(+purge), idempotency, rollback on bootstrap
+    failure, bad input/storage conflict before writes, two-app isolation, and CLI/Node API output
+    without full key.
+  - Implemented `helper/platform/darwin.js` and registered `darwin` in
+    `helper/platform/index.js`: `/usr/bin/osascript display notification` popups without a shell
+    and per-user LaunchAgent login startup under `~/Library/LaunchAgents/`, user-profile
+    config/data paths under `~/Library/Application Support/`,
     `HYPERNOTIFICATION_HELPER_HOME` override, same commands/config v1/storage separation/status
-    semantics as Linux/Windows. Confirm exact notification and `launchctl` commands from
-    available platform docs/tools before coding; if unconfirmed, stop and ask. No new npm
-    dependencies unless approved.
-  - Do not load/remove a real LaunchAgent, show real popups, change login settings, or run install
-    on the user's machine or CI. Core `src/` and version remain unchanged. Run all tests; update
-    `plan.md`, `README.md`, and `CHANGELOG.md` (Unreleased); report tested vs untested and stop for
-    approval.
+    semantics as Linux/Windows including M12 `appId`/`appName`/`icon`. Official Apple docs
+    confirmed `display notification` parameter limits and LaunchAgent plist/permissions; Apple's
+    hosted `launchctl(1)` man page 404s, so the user approved modern
+    `bootstrap`/`bootout`/`print` commands (to be checked against `man launchctl` on the Mac) and
+    the documented limitation that custom Notification Center sender name/icon are not possible
+    with osascript (`--app-name` is the subtitle; `--icon` is validated/copied but not displayed).
+    No new npm dependencies; Windows/Linux behavior unchanged.
+  - No real LaunchAgent was loaded/removed, no real popup was shown, and no login setting was
+    changed by the implementer. Core `src/` and version `0.1.0` remain unchanged. Full suite passes
+    (105/105 tests, 1376/1376 asserts); `plan.md`, `README.md`, and `CHANGELOG.md` (Unreleased)
+    updated with Terminal steps and honest tested vs untested status. Stop for user review and
+    real-Mac verification.
 
 - [ ] **M10c — GitHub Actions tests for Linux, Windows, macOS + README tested/untested separation
   (awaiting user approval)**
@@ -1618,8 +1667,9 @@ done yet, then stop and wait for `continue` before starting the next milestone.
   - Run full suite, update `plan.md`, `README.md` (CLI + code examples, isolation/validation,
     Windows registry identity explanation, fallback, honest tested/untested table), and
     `CHANGELOG.md` (Unreleased); stop for review. Never commit, push, or publish; the user's
-    two-app real-Windows verification has passed, while Linux desktop popup, packaged Electron
-    apps, and macOS remain untested/not implemented.
+    two-app real-Windows verification has passed, while Linux desktop popup/login startup and
+    packaged Electron apps remain untested and macOS M10b is implemented with fake-runner tests
+    only (not tested on a real Mac).
 
 ## 9. Versioning and documentation rules
 
@@ -1646,8 +1696,9 @@ done yet, then stop and wait for `continue` before starting the next milestone.
   or OS code. README must document legacy default behavior, per-app isolation/validation, the
   current popup fallback, and the Windows registry `DisplayName`/`IconUri` method; full helper
   custom Windows identity was verified by the user's two-app real-Windows test, while real Linux
-  desktop, packaged Electron apps, and macOS remain untested/not implemented. New helper features
-  remain under `Unreleased` with version `0.1.0` until approval.
+  desktop popup/login startup and packaged Electron apps remain untested, and macOS M10b is
+  implemented with fake-runner tests only (not tested on a real Mac). New helper features remain
+  under `Unreleased` with version `0.1.0` until approval.
 - New extension work is recorded under an `Unreleased` changelog section while version stays
   `0.1.0`; no version bump occurs until the user approves one.
 - Never bump the version or run `npm publish` without explicit user approval.

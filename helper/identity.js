@@ -86,16 +86,16 @@ function validateIconPathShape (icon, options = {}) {
     throw createError('INVALID_ICON', 'icon must be a non-empty absolute PNG path')
   }
   if (CONTROL_CHARS.test(icon)) {
-    throw createError('INVALID_ICON', 'icon path must not contain control characters')
+    throw createError('INVALID_ICON', 'icon path must not contain control characters: ' + icon)
   }
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(icon) || /^file:/i.test(icon)) {
-    throw createError('INVALID_ICON', 'icon must be a local file path, not a URL')
+    throw createError('INVALID_ICON', 'icon must be a local file path, not a URL: ' + icon)
   }
   if (!pathApi.isAbsolute(icon)) {
-    throw createError('INVALID_ICON', 'icon must be an absolute path')
+    throw createError('INVALID_ICON', 'icon must be an absolute path: ' + icon)
   }
   if (!icon.endsWith('.png')) {
-    throw createError('INVALID_ICON', 'icon must be a .png file')
+    throw createError('INVALID_ICON', 'icon must be a .png file: ' + icon)
   }
   return icon
 }
@@ -107,28 +107,31 @@ async function validateIconFile (icon, options = {}) {
   try {
     stat = await fs.stat(icon)
   } catch (err) {
-    throw createError('INVALID_ICON', 'icon file could not be read', err)
+    const detail = err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')
+      ? 'icon file not found: ' + icon
+      : 'icon file could not be read: ' + icon
+    throw createError('INVALID_ICON', detail, err)
   }
   if (!stat.isFile()) {
-    throw createError('INVALID_ICON', 'icon must be a regular file')
+    throw createError('INVALID_ICON', 'icon must be a regular file: ' + icon)
   }
   if (stat.size <= 0) {
-    throw createError('INVALID_ICON', 'icon file must not be empty')
+    throw createError('INVALID_ICON', 'icon file is empty: ' + icon)
   }
   if (stat.size > MAX_ICON_BYTES) {
-    throw createError('INVALID_ICON', 'icon file exceeds ' + MAX_ICON_BYTES + ' bytes')
+    throw createError('INVALID_ICON', 'icon file exceeds ' + MAX_ICON_BYTES + ' bytes: ' + icon)
   }
   let data
   try {
     data = await fs.readFile(icon)
   } catch (err) {
-    throw createError('INVALID_ICON', 'icon file could not be read', err)
+    throw createError('INVALID_ICON', 'icon file could not be read: ' + icon, err)
   }
   if (data.length > MAX_ICON_BYTES) {
-    throw createError('INVALID_ICON', 'icon file exceeds ' + MAX_ICON_BYTES + ' bytes')
+    throw createError('INVALID_ICON', 'icon file exceeds ' + MAX_ICON_BYTES + ' bytes: ' + icon)
   }
   if (data.length < PNG_SIGNATURE.length || !data.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) {
-    throw createError('INVALID_ICON', 'icon file is not a valid PNG image')
+    throw createError('INVALID_ICON', 'icon file is not a valid PNG image: ' + icon)
   }
   return data
 }

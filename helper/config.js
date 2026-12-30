@@ -168,6 +168,7 @@ async function loadHelperConfig (filePath, options = {}) {
 
 module.exports = {
   CONFIG_VERSION,
+  normalizeTypes,
   validateHelperConfig,
   loadHelperConfig,
   assertDistinctStorage

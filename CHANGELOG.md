@@ -13,13 +13,46 @@ All notable changes to `hypernotification` are documented here.
   `HKCU\Software\Classes\AppUserModelId\<id>`): confirmed in a direct real-Windows test; the user
   then tested two apps with custom identity on real Windows and it worked, so the full two-app
   helper flow is verified on real Windows.
-- Linux popup on WSL2: failed (notification service did not start). Not tested on a real Linux
-  desktop.
-- Packaged Electron apps: untested.
-- macOS: not implemented yet.
+- Linux popup on WSL2: failed (notification service did not start). Linux desktop popup and login
+  startup: **not tested on a real Linux desktop**.
+- Packaged Electron apps: untested. The `ELECTRON_RUN_AS_NODE` daemon startup flow (simple
+  `helper.enable` API in Electron) is covered by fake-runner tests only; **not tested on a real
+  Electron app**.
+- macOS (M10b): implemented and covered by fake `osascript`/`launchctl` runner tests on the Linux
+  host; **not tested on a real Mac** (no real popup, LaunchAgent, or logout/login verification yet).
 
 ### Added
 
+- Simple developer-facing app API on `require('hypernotification/helper')` (builds on the existing
+  adapter functions; no duplicated helper logic):
+  - `enable({ key, appId, appName?, icon?, types?, appStorage? }, options?)` is the one call to
+    turn notifications on. It validates everything (including the icon file) before any write,
+    starts one helper with login startup, and is safe to call on every app start: unchanged
+    options are a no-op (`changed: false`, no second helper, no restart), changed options update
+    the config and restart that same helper while keeping receiver storage (no repeated popups),
+    and an inactive/stopped helper is turned back on.
+  - `disable({ appId?, purge? }, options?)` stops that app's helper and removes config/startup;
+    receiver storage is kept unless `purge: true`.
+  - `status({ appId? }, options?)` is the existing read-only status call; it returns
+    `active`/`inactive`/`not-installed` and never the full key.
+  - Clearer `INVALID_ICON` messages now include the path and distinguish a missing file
+    (`icon file not found: ...`) from a non-PNG (`icon file is not a valid PNG image: ...`),
+    empty/oversized, non-regular, relative, or non-`.png` paths.
+  - Electron runtime support: when `process.versions.electron` is present, the helper adds
+    Electron's official `ELECTRON_RUN_AS_NODE=1` only to the background daemon environment:
+    `Environment=` in the Linux systemd unit, `EnvironmentVariables` in the macOS LaunchAgent
+    plist, a generated PowerShell launcher referenced by the Windows `Run` value, and the
+    immediately spawned daemon env. The Electron app process is not changed. If the app disables
+    Electron's `runAsNode` fuse, Electron ignores the variable; callers can pass `nodePath` to a
+    real Node 20+ executable and `daemonPath` to an unpacked `daemon.js` in the second argument.
+    Covered by fake-runner tests on the Linux host; **not tested on a real Electron app**.
+  - `USAGE.md` developer guide (linked from `README.md` and included in package `files`): install,
+    sender/receiver code, turning notifications on/off, full option tables, Electron example, OS
+    support table, and common problems (key mismatch, icon errors, storage conflicts, WSL2/Linux,
+    macOS limitations, Electron `runAsNode`, Windows startup command length). Examples use the
+    real exported APIs and options.
+  - New tests in `test/helper-simple-api.test.js`; no existing tests deleted or weakened. No new
+    npm dependencies; core `src/`, public core API, and version `0.1.0` remain unchanged.
 - Separate background helper files under `helper/` (not loaded by the core package API):
   - `helper/config.js` validates the v1 helper config, normalizes the sender key and type
     filters, and rejects missing, equal, or nested helper/app storage paths with
@@ -77,7 +110,7 @@ All notable changes to `hypernotification` are documented here.
     popup is tested on real Windows and working. Windows login startup is tested on real Windows
     and passed: after signing back in, the popup appeared without running `install` again. Linux
     popup on WSL2 failed (notification service did not start) and is not tested on a real Linux
-    desktop. macOS is not implemented yet.
+    desktop. macOS is implemented (M10b) with fake-runner tests only; not tested on a real Mac.
 - Helper config, notifier, daemon, platform-selection, Windows adapter, and service tests using
   a local testnet, fake notifier, and fake systemctl/reg.exe/taskkill.exe/powershell.exe runners,
   with explicit POSIX path options and platform-aware permission checks so the suite can run on
@@ -100,9 +133,27 @@ All notable changes to `hypernotification` are documented here.
     `ToastNotifier.Setting` is not treated as a failure. Linux `notify-send` receives
     `--app-name`/`--icon` arguments when configured.
   - Real-Windows verification: the user tested two apps with `--app-id`/`--app-name`/`--icon` on
-    real Windows and it worked; Linux desktop popup, packaged Electron apps, and macOS remain
-    untested/not implemented.
+    real Windows and it worked; Linux desktop popup/login startup and packaged Electron apps remain
+    untested; macOS (M10b) is implemented with fake-runner tests only and not tested on a real Mac.
+  - Linux bug fixes: legacy popup (`--app-id` omitted) forwards the original `notify-send`
+    arguments without injecting `--app-name`/`--icon`; a failed `systemctl` install rolls back the
+    config, unit, and copied icon files.
   - Version remains `0.1.0`; core `src/` and public core API unchanged; no new dependencies.
+- macOS helper adapter (`helper/platform/darwin.js`, registered as `darwin` in
+  `helper/platform/index.js`, M10b):
+  - Same `install`/`stop`/`status`/`uninstall [--purge]` commands, config v1, storage separation,
+    `HYPERNOTIFICATION_HELPER_HOME` override, and Node helper API as Linux/Windows, including
+    `--app-id`/`--app-name`/`--icon` per-app isolation.
+  - Native `/usr/bin/osascript` `display notification` popups with no shell; title/body/subtitle
+    are read from environment variables via AppleScript `system attribute`. Custom Notification
+    Center sender name/icon are not possible with `osascript` per Apple docs: `--app-name` is shown
+    as the subtitle and `--icon` is validated/copied per app but not displayed.
+  - Per-user LaunchAgent plists in `~/Library/LaunchAgents/` with `RunAtLoad` and escaped XML
+    paths, `~/Library/Application Support/hypernotification-helper/` config/storage/icon/logs
+    (mode `0600`), modern `launchctl bootstrap`/`bootout`/`print` with `gui/<uid>` targets, and
+    rollback of config/plist/icon plus previous LaunchAgent reload if bootstrap fails.
+  - Covered by `test/helper-macos.test.js` with fake `osascript`/`launchctl` runners on the Linux
+    host; **not tested on a real Mac**. No new dependencies; Windows/Linux behavior unchanged.
 - Package `bin` entry `hypernotification-helper` -> `./helper/cli.js` for shorter CLI usage from
   consuming apps; README adds a "Use in your app" section covering code usage, CLI, startup on
   app/node_modules moves or updates, and untested packaged Electron behavior.

@@ -13,6 +13,7 @@ const {
   buildAppUserModelId,
   isCustomIdentity
 } = require('../identity')
+const { validateDaemonEnv, mergeEnv } = require('../runtime')
 
 const SERVICE_NAME = 'hypernotification-helper'
 const STARTUP_VALUE_NAME = 'HypernotificationHelper'
@@ -77,6 +78,7 @@ function resolveHelperPaths (options = {}) {
     storage: pathApi.join(dataDir, 'receiver'),
     pidPath: pathApi.join(dataDir, 'helper.pid'),
     iconPath: pathApi.join(dataDir, 'icon.png'),
+    launcherPath: pathApi.join(dataDir, 'start-helper.ps1'),
     registryKey: RUN_KEY,
     startupValueName,
     startupPath,
@@ -338,6 +340,48 @@ function buildStartupCommand (options = {}) {
     quoteWindowsArg(configPath, true)
   ].join(' ')
 
+  if (commandLine.length > MAX_STARTUP_COMMAND) {
+    throw createError(
+      'STARTUP_COMMAND_TOO_LONG',
+      'Windows Run startup command exceeds ' + MAX_STARTUP_COMMAND + ' characters'
+    )
+  }
+  return commandLine
+}
+
+function psSingleQuote (value) {
+  return "'" + String(value).replace(/'/g, "''") + "'"
+}
+
+// Used only when the daemon needs its own environment (for example
+// ELECTRON_RUN_AS_NODE=1 from an Electron app). Windows Run values cannot set
+// environment variables directly, so the Run value launches this small
+// built-in PowerShell wrapper instead of the executable directly.
+function buildLauncherScript (options = {}) {
+  const pathApi = options.pathApi || path.win32
+  const nodePath = options.nodePath || process.execPath
+  const daemonPath = options.daemonPath || DEFAULT_DAEMON_PATH
+  const configPath = options.configPath
+  const daemonEnv = validateDaemonEnv(options.daemonEnv)
+
+  assertServicePath('nodePath', nodePath, pathApi)
+  assertServicePath('daemonPath', daemonPath, pathApi)
+  assertServicePath('configPath', configPath, pathApi)
+
+  const lines = ["$ErrorActionPreference = 'Stop'"]
+  for (const [name, value] of Object.entries(daemonEnv)) {
+    lines.push('$env:' + name + ' = ' + psSingleQuote(value))
+  }
+  lines.push('& ' + psSingleQuote(nodePath) + ' ' + psSingleQuote(daemonPath) + ' --config ' + psSingleQuote(configPath))
+  return lines.join('\r\n') + '\r\n'
+}
+
+function buildLauncherStartupCommand (options = {}) {
+  const pathApi = options.pathApi || path.win32
+  const launcherPath = options.launcherPath
+  assertServicePath('launcherPath', launcherPath, pathApi)
+  const commandLine = 'powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File ' +
+    quoteWindowsArg(launcherPath, true)
   if (commandLine.length > MAX_STARTUP_COMMAND) {
     throw createError(
       'STARTUP_COMMAND_TOO_LONG',
@@ -646,7 +690,10 @@ async function installHelper (input, options = {}) {
   const spawnImpl = options.spawn || spawn
   const nodePath = options.nodePath || process.execPath
   const daemonPath = options.daemonPath || DEFAULT_DAEMON_PATH
+  const daemonEnv = validateDaemonEnv(options.daemonEnv)
+  const hasDaemonEnv = Object.keys(daemonEnv).length > 0
   const iconPath = paths.iconPath || pathApi.join(paths.dataDir || pathApi.dirname(paths.storage), 'icon.png')
+  const launcherPath = paths.launcherPath || pathApi.join(paths.dataDir || pathApi.dirname(paths.storage), 'start-helper.ps1')
   const previousConfig = await loadConfigIfPresent(paths.configPath, { platform: 'win32', pathApi })
 
   const rawConfig = {
@@ -665,12 +712,17 @@ async function installHelper (input, options = {}) {
   if (iconBuffer !== null) rawConfig.icon = iconPath
 
   const config = validateHelperConfig(rawConfig, { platform: 'win32', pathApi })
-  const commandLine = buildStartupCommand({
-    nodePath,
-    daemonPath,
-    configPath: paths.configPath,
-    pathApi
-  })
+  const commandLine = hasDaemonEnv
+    ? buildLauncherStartupCommand({ launcherPath, pathApi })
+    : buildStartupCommand({
+      nodePath,
+      daemonPath,
+      configPath: paths.configPath,
+      pathApi
+    })
+  const launcherScript = hasDaemonEnv
+    ? buildLauncherScript({ nodePath, daemonPath, configPath: paths.configPath, daemonEnv, pathApi })
+    : null
 
   const existing = await queryStartupEntry(runCommand, paths.startupValueName)
   const shared = {
@@ -701,7 +753,12 @@ async function installHelper (input, options = {}) {
   }
 
   let startupWritten = false
+  let launcherWritten = false
   try {
+    if (launcherScript !== null) {
+      await writeFileMode(launcherPath, launcherScript, 0o600)
+      launcherWritten = true
+    }
     await writeFileMode(paths.configPath, JSON.stringify(config, null, 2) + '\n', 0o600)
     await runCommandChecked(
       runCommand,
@@ -714,7 +771,7 @@ async function installHelper (input, options = {}) {
     const pid = await startDaemon({
       nodePath,
       daemonPath,
-      env,
+      env: mergeEnv(env, daemonEnv),
       spawn: spawnImpl
     }, paths)
     await writeFileMode(paths.pidPath, String(pid), 0o600)
@@ -726,6 +783,7 @@ async function installHelper (input, options = {}) {
         } catch {}
       }
       if (iconWritten) await fs.rm(iconPath, { force: true })
+      if (launcherWritten) await fs.rm(launcherPath, { force: true })
       await fs.rm(paths.configPath, { force: true })
       if (startupWritten) {
         try {
@@ -913,6 +971,7 @@ async function uninstallHelper (options = {}) {
   if (appId !== undefined && paths.iconPath) {
     removedIcon = await removeFileIfExists(paths.iconPath)
   }
+  if (paths.launcherPath) await removeFileIfExists(paths.launcherPath)
   let purgedStorage = false
   if (purge) {
     purgedStorage = await pathExists(storagePath)
@@ -968,6 +1027,8 @@ module.exports = {
   createNotifier,
   quoteWindowsCommandArg,
   buildStartupCommand,
+  buildLauncherScript,
+  buildLauncherStartupCommand,
   createWindowsCommandRunner,
   parseRegistryQuery,
   parseRegistryValues,

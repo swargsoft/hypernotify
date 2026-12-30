@@ -12,6 +12,7 @@ const {
   validateIconFile,
   isCustomIdentity
 } = require('./identity')
+const { validateDaemonEnv } = require('./runtime')
 
 const SERVICE_NAME = 'hypernotification-helper'
 const UNIT_NAME = SERVICE_NAME + '.service'
@@ -90,6 +91,7 @@ function buildServiceUnit (options = {}) {
   const nodePath = options.nodePath || process.execPath
   const daemonPath = options.daemonPath || DEFAULT_DAEMON_PATH
   const configPath = options.configPath
+  const daemonEnv = validateDaemonEnv(options.daemonEnv)
 
   assertServicePath('nodePath', nodePath)
   assertServicePath('daemonPath', daemonPath)
@@ -102,12 +104,17 @@ function buildServiceUnit (options = {}) {
     quoteSystemdArg(configPath)
   ].join(' ')
 
-  return [
+  const lines = [
     '[Unit]',
     'Description=Hypernotification background helper',
     '',
     '[Service]',
-    'Type=simple',
+    'Type=simple'
+  ]
+  for (const [name, value] of Object.entries(daemonEnv)) {
+    lines.push('Environment=' + quoteSystemdArg(name + '=' + value))
+  }
+  lines.push(
     'ExecStart=' + execStart,
     'Restart=on-failure',
     'RestartSec=5',
@@ -115,7 +122,8 @@ function buildServiceUnit (options = {}) {
     '[Install]',
     'WantedBy=default.target',
     ''
-  ].join('\n')
+  )
+  return lines.join('\n')
 }
 
 function createSystemctlRunner (options = {}) {
@@ -157,6 +165,42 @@ async function writeFileMode (filePath, data, mode) {
 async function writeBinaryFileMode (filePath, data, mode) {
   await fs.writeFile(filePath, data, { mode })
   await fs.chmod(filePath, mode)
+}
+
+async function readFileIfExists (filePath, encoding) {
+  try {
+    return await fs.readFile(filePath, encoding)
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return null
+    throw err
+  }
+}
+
+async function restoreFile (filePath, data, mode, binary = false) {
+  if (data === null) {
+    await fs.rm(filePath, { force: true })
+    return
+  }
+  if (binary) await writeBinaryFileMode(filePath, data, mode)
+  else await writeFileMode(filePath, data, mode)
+}
+
+async function rollbackInstall (options) {
+  const {
+    paths, unitName, iconPath, previousConfigText, previousUnitText, previousIconBuffer,
+    unitExisted, enabled, started, runSystemctl
+  } = options
+  const safeSystemctl = async (args) => {
+    try {
+      await runSystemctl(args)
+    } catch {}
+  }
+  if (started && !unitExisted) await safeSystemctl(['--user', 'stop', unitName])
+  if (enabled && !unitExisted) await safeSystemctl(['--user', 'disable', unitName])
+  await restoreFile(paths.unitPath, previousUnitText, 0o644)
+  await restoreFile(paths.configPath, previousConfigText, 0o600)
+  await restoreFile(iconPath, previousIconBuffer, 0o600, true)
+  await safeSystemctl(['--user', 'daemon-reload'])
 }
 
 async function loadConfigIfPresent (filePath) {
@@ -223,6 +267,9 @@ async function installHelper (input, options = {}) {
   const daemonPath = options.daemonPath || DEFAULT_DAEMON_PATH
   const unitName = paths.unitName || UNIT_NAME
   const iconPath = paths.iconPath || path.join(paths.dataDir || path.dirname(paths.storage), 'icon.png')
+  const previousConfigText = await readFileIfExists(paths.configPath, 'utf8')
+  const previousUnitText = await readFileIfExists(paths.unitPath, 'utf8')
+  const previousIconBuffer = await readFileIfExists(iconPath)
   const previousConfig = await loadConfigIfPresent(paths.configPath)
 
   const rawConfig = {
@@ -241,7 +288,12 @@ async function installHelper (input, options = {}) {
   if (iconBuffer !== null) rawConfig.icon = iconPath
 
   const config = validateHelperConfig(rawConfig)
-  const unitText = buildServiceUnit({ nodePath, daemonPath, configPath: paths.configPath })
+  const unitText = buildServiceUnit({
+    nodePath,
+    daemonPath,
+    configPath: paths.configPath,
+    daemonEnv: options.daemonEnv
+  })
   const unitExisted = await pathExists(paths.unitPath)
 
   await fs.mkdir(paths.configDir, { recursive: true, mode: 0o700 })
@@ -252,9 +304,21 @@ async function installHelper (input, options = {}) {
   await writeFileMode(paths.configPath, JSON.stringify(config, null, 2) + '\n', 0o600)
   await writeFileMode(paths.unitPath, unitText, 0o644)
 
-  await runSystemctlChecked(['--user', 'daemon-reload'], runSystemctl)
-  await runSystemctlChecked(['--user', 'enable', unitName], runSystemctl)
-  await runSystemctlChecked(['--user', unitExisted ? 'restart' : 'start', unitName], runSystemctl)
+  let enabled = false
+  let started = false
+  try {
+    await runSystemctlChecked(['--user', 'daemon-reload'], runSystemctl)
+    await runSystemctlChecked(['--user', 'enable', unitName], runSystemctl)
+    enabled = true
+    await runSystemctlChecked(['--user', unitExisted ? 'restart' : 'start', unitName], runSystemctl)
+    started = true
+  } catch (err) {
+    await rollbackInstall({
+      paths, unitName, iconPath, previousConfigText, previousUnitText, previousIconBuffer,
+      unitExisted, enabled, started, runSystemctl
+    })
+    throw err
+  }
 
   if (identity.appId !== undefined && iconBuffer === null && previousConfig && previousConfig.icon) {
     await fs.rm(iconPath, { force: true })
