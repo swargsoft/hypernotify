@@ -1,7 +1,7 @@
-const b4a = require('b4a')
-const constants = require('./constants')
-const { createError } = require('./errors')
-const { validateIdFormat, expectedId } = require('./format')
+import b4a from 'b4a'
+import constants from './constants.js'
+import { createError } from './errors.js'
+import { validateIdFormat, expectedId } from './format.js'
 
 const DELIVERY_FIELDS = ['v', 'index', 'id']
 const READ_FIELDS = ['v', 'id']
@@ -79,7 +79,7 @@ function decodeReadRecord (raw, keyHex) {
   return parsed.id
 }
 
-module.exports = {
+export {
   encodeDeliveryRecord,
   decodeDeliveryRecord,
   encodeReadRecord,

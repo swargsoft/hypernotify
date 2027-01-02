@@ -1,20 +1,17 @@
-'use strict'
-
-const fs = require('node:fs/promises')
-const os = require('node:os')
-const path = require('node:path')
-const { execFile, spawn } = require('node:child_process')
-const { createError } = require('../../src/errors')
-const { validateHelperConfig, loadHelperConfig } = require('../config')
-const {
+import fs from 'bare-fs'
+import path from 'bare-path'
+import { execFile as execFileOriginal } from 'node:child_process'
+import { createError } from '../../src/errors.js'
+import { validateHelperConfig, loadHelperConfig } from '../config.js'
+import {
   validateAppId,
   validateAppName,
   validateIconFile,
   validateIconPathShape,
   validateIdentityInput,
   isCustomIdentity
-} = require('../identity')
-const { validateDaemonEnv } = require('../runtime')
+} from '../identity.js'
+import { validateDaemonEnv } from '../runtime.js'
 
 const SERVICE_NAME = 'hypernotify-helper'
 const DEFAULT_DAEMON_PATH = path.resolve(__dirname, '..', 'daemon.js')
@@ -38,18 +35,12 @@ const NOTIFIER_ARGS = Object.freeze([
   'display notification hnBody with title hnTitle subtitle hnSubtitle'
 ])
 
-// AppleScript Standard Additions `display notification` accepts only body, title,
-// subtitle and sound name. Notification Center attributes the banner to the
-// notifying process (here osascript), so a custom sender app name/icon cannot be
-// set by this zero-dependency mechanism. `appName` is shown as the subtitle and
-// `icon` is stored per app but not displayed.
-
 function resolveHelperPaths (options = {}) {
   const env = options.env || process.env
   const appId = options.appId !== undefined ? validateAppId(options.appId) : undefined
   const home = env.HYPERNOTIFY_HELPER_HOME
     ? path.resolve(env.HYPERNOTIFY_HELPER_HOME)
-    : path.resolve(env.HOME || os.homedir())
+    : path.resolve(env.HOME || process.env.HOME)
   const configHome = path.join(home, 'Library', 'Application Support')
   const dataHome = configHome
   const launchAgentsDir = path.join(home, 'Library', 'LaunchAgents')
@@ -193,7 +184,7 @@ function createNotifier (options = {}) {
   const command = typeof options.command === 'string' && options.command.length > 0
     ? options.command
     : DEFAULT_OSASCRIPT
-  const spawnImpl = typeof options.spawn === 'function' ? options.spawn : spawn
+  const spawnImpl = typeof options.spawn === 'function' ? options.spawn : execFileOriginal
   const baseEnv = options.env || process.env
   const logger = options.logger || null
   if (options.appId !== undefined) validateAppId(options.appId)
@@ -300,7 +291,7 @@ function createNotifier (options = {}) {
 function createLaunchctlRunner (options = {}) {
   const command = options.command || DEFAULT_LAUNCHCTL
   const env = options.env || process.env
-  const execFileImpl = options.execFile || execFile
+  const execFileImpl = options.execFile || execFileOriginal
 
   return function runCommand (launchctlCommand, args) {
     return new Promise((resolve, reject) => {
@@ -698,7 +689,7 @@ function createDarwinAdapter (options = {}) {
   }
 }
 
-module.exports = {
+export {
   SERVICE_NAME,
   DEFAULT_DAEMON_PATH,
   DEFAULT_LAUNCHCTL,

@@ -1,7 +1,5 @@
-'use strict'
-
-const { spawn } = require('node:child_process')
-const { createError } = require('../src/errors')
+import { spawn } from 'node:child_process'
+import { createError } from '../src/errors.js'
 
 const APP_NAME = 'HyperNotify'
 const DEFAULT_COMMAND = 'notify-send'
@@ -97,7 +95,7 @@ function createNotifier (options = {}) {
   return { notify }
 }
 
-module.exports = {
+export {
   APP_NAME,
   DEFAULT_COMMAND,
   urgencyFor,

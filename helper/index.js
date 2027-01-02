@@ -1,14 +1,12 @@
-'use strict'
-
-const fs = require('node:fs/promises')
-const path = require('node:path')
-const { createError } = require('../src/errors')
-const { normalizeTypes, validateHelperConfig, loadHelperConfig } = require('./config')
-const { validateAppId, validateAppName, validateIconFile, validateIconPathShape } = require('./identity')
-const { resolveDaemonEnv } = require('./runtime')
-const { quoteSystemdArg } = require('./service')
-const { escapeXml } = require('./platform/darwin')
-const { getPlatformAdapter } = require('./platform')
+import fs from 'bare-fs'
+import path from 'bare-path'
+import { createError } from '../src/errors.js'
+import { normalizeTypes, validateHelperConfig, loadHelperConfig } from './config.js'
+import { validateAppId, validateAppName, validateIconFile, validateIconPathShape } from './identity.js'
+import { resolveDaemonEnv } from './runtime.js'
+import { quoteSystemdArg } from './service.js'
+import { escapeXml } from './platform/darwin.js'
+import { getPlatformAdapter } from './platform/index.js'
 
 const FORWARDED_OPTIONS = [
   'env',
@@ -20,7 +18,6 @@ const FORWARDED_OPTIONS = [
   'isProcessRunning',
   'nodePath',
   'daemonPath',
-  'uid',
   'platform'
 ]
 const ENABLE_FIELDS = new Set(['key', 'appId', 'appName', 'icon', 'types', 'appStorage'])
@@ -247,7 +244,7 @@ async function uninstall (input, options) {
   return adapter.uninstallHelper(forwarded)
 }
 
-module.exports = {
+export {
   enable,
   disable,
   install,

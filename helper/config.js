@@ -1,10 +1,8 @@
-'use strict'
-
-const fs = require('node:fs/promises')
-const path = require('node:path')
-const { validateType } = require('../src/format')
-const { createError } = require('../src/errors')
-const { validateIdentityConfig } = require('./identity')
+import fs from 'bare-fs'
+import path from 'bare-path'
+import { validateType } from '../src/format.js'
+import { createError } from '../src/errors.js'
+import { validateIdentityConfig } from './identity.js'
 
 const CONFIG_VERSION = 1
 const MAX_TYPES = 128
@@ -166,7 +164,7 @@ async function loadHelperConfig (filePath, options = {}) {
   return validateHelperConfig(parsed, options)
 }
 
-module.exports = {
+export {
   CONFIG_VERSION,
   normalizeTypes,
   validateHelperConfig,

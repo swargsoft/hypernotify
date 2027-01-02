@@ -1,8 +1,6 @@
 #!/usr/bin/env node
-'use strict'
-
-const { createError } = require('../src/errors')
-const { getPlatformAdapter } = require('./platform')
+import { createError } from '../src/errors.js'
+import { getPlatformAdapter } from './platform/index.js'
 
 const USAGE = [
   'Usage:',
@@ -273,11 +271,11 @@ async function main () {
   }
 }
 
-if (require.main === module) {
+if (import.meta.main) {
   main()
 }
 
-module.exports = {
+export {
   USAGE,
   parseTypesList,
   parseCliArgs,

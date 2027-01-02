@@ -1,24 +1,24 @@
-const b4a = require('b4a')
-const { EventEmitter } = require('bare-events')
-const Corestore = require('corestore')
-const Hyperswarm = require('hyperswarm')
+import b4a from 'b4a'
+import { EventEmitter } from 'bare-events'
+import Corestore from 'corestore'
+import Hyperswarm from 'hyperswarm'
 
-const constants = require('./constants')
-const { createError } = require('./errors')
-const {
+import constants from './constants.js'
+import { createError } from './errors.js'
+import {
   encodeNotification,
   decodeBlock,
   validateType,
   validateIdFormat,
   parseId,
   expectedId
-} = require('./format')
-const {
+} from './format.js'
+import {
   encodeDeliveryRecord,
   decodeDeliveryRecord,
   encodeReadRecord,
   decodeReadRecord
-} = require('./state')
+} from './state.js'
 
 function isObject (value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -408,7 +408,7 @@ class HyperNotify extends EventEmitter {
         await this._drainAvailable()
       } while (this._drainAgain && !this._closing)
     } catch {
-      // Background replication failures are contained; future core/network
+      // Background replication failures are contained; future network
       // events will schedule another drain attempt.
     } finally {
       this._drainPromise = null
@@ -571,7 +571,7 @@ class HyperNotify extends EventEmitter {
         limit < 1 ||
         limit > constants.MAX_LIST_LIMIT
       ) {
-        throw createError(
+        throw createError (
           'INVALID_LIST_OPTIONS',
           'list limit must be an integer between 1 and ' + constants.MAX_LIST_LIMIT
         )
@@ -744,4 +744,4 @@ class HyperNotify extends EventEmitter {
   }
 }
 
-module.exports = HyperNotify
+export default HyperNotify

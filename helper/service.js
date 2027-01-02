@@ -1,18 +1,16 @@
-'use strict'
-
-const fs = require('node:fs/promises')
-const os = require('node:os')
-const path = require('node:path')
-const { execFile } = require('node:child_process')
-const { createError } = require('../src/errors')
-const { validateHelperConfig, loadHelperConfig } = require('./config')
-const {
+import fs from 'bare-fs'
+import os from 'bare-os'
+import path from 'bare-path'
+import { execFile as execFileOriginal } from 'node:child_process'
+import { createError } from '../src/errors.js'
+import { validateHelperConfig, loadHelperConfig } from './config.js'
+import {
   validateAppId,
   validateIdentityInput,
   validateIconFile,
   isCustomIdentity
-} = require('./identity')
-const { validateDaemonEnv } = require('./runtime')
+} from './identity.js'
+import { validateDaemonEnv } from './runtime.js'
 
 const SERVICE_NAME = 'hypernotify-helper'
 const UNIT_NAME = SERVICE_NAME + '.service'
@@ -129,7 +127,7 @@ function buildServiceUnit (options = {}) {
 function createSystemctlRunner (options = {}) {
   const command = options.command || 'systemctl'
   const env = options.env || process.env
-  const execFileImpl = options.execFile || execFile
+  const execFileImpl = options.execFile || execFileOriginal
 
   return function runSystemctl (args) {
     return new Promise((resolve, reject) => {
@@ -484,7 +482,7 @@ async function uninstallHelper (options = {}) {
   return result
 }
 
-module.exports = {
+export {
   SERVICE_NAME,
   UNIT_NAME,
   DEFAULT_DAEMON_PATH,

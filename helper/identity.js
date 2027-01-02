@@ -1,8 +1,5 @@
-'use strict'
-
-const fs = require('node:fs/promises')
-const path = require('node:path')
-const { createError } = require('../src/errors')
+import { createError } from '../src/errors.js'
+import path from 'path'
 
 const MAX_APP_ID_LENGTH = 64
 const MAX_APP_NAME_BYTES = 64
@@ -191,7 +188,7 @@ function isCustomIdentity (identity) {
   return Boolean(identity && identity.appId && (identity.appName !== undefined || identity.icon !== undefined))
 }
 
-module.exports = {
+export {
   MAX_APP_ID_LENGTH,
   MAX_APP_NAME_BYTES,
   MAX_ICON_BYTES,

@@ -1,6 +1,6 @@
-const b4a = require('b4a')
-const constants = require('./constants')
-const { createError } = require('./errors')
+import b4a from 'b4a'
+import constants from './constants.js'
+import { createError } from './errors.js'
 
 const CONTROL_RE = /[\u0000-\u001F\u007F]/
 const TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
@@ -158,7 +158,6 @@ function validateAndCloneData (data) {
     if (active.has(value)) {
       throw createError('INVALID_DATA', 'data must not contain cycles')
     }
-
     active.add(value)
     for (const key of Object.keys(value)) {
       if (DANGEROUS_DATA_KEYS.has(key)) {
@@ -332,7 +331,7 @@ function decodeBlock (raw, { keyHex, index } = {}) {
   }
 }
 
-module.exports = {
+export {
   PUBLIC_FIELDS,
   STORED_FIELDS,
   isValidKeyHex,

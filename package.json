@@ -2,7 +2,7 @@
   "name": "@swargsoft/hypernotify",
   "version": "0.1.0",
   "description": "Peer-to-peer notifications over Hyperswarm, Corestore and Hypercore for the Pears stack.",
-  "type": "commonjs",
+  "type": "module",
   "main": "index.js",
   "author": "SwargSoft",
   "license": "MIT",
@@ -49,7 +49,7 @@
     "hyperdht": "^6.37.0"
   },
   "scripts": {
-    "test": "brittle-node tests/*.test.js"
+    "test": "bare tests/index.js"
   },
   "engines": {
     "node": ">=20"

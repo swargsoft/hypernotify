@@ -1,19 +1,16 @@
-'use strict'
-
-const fs = require('node:fs/promises')
-const os = require('node:os')
-const path = require('node:path')
-const { execFile, spawn } = require('node:child_process')
-const { createError } = require('../../src/errors')
-const { validateHelperConfig, loadHelperConfig } = require('../config')
-const {
+import fs from 'bare-fs'
+import path from 'bare-path'
+import { execFile as execFileOriginal } from 'node:child_process'
+import { createError } from '../../src/errors.js'
+import { validateHelperConfig, loadHelperConfig } from '../config.js'
+import {
   validateAppId,
   validateIdentityInput,
   validateIconFile,
   buildAppUserModelId,
   isCustomIdentity
-} = require('../identity')
-const { validateDaemonEnv, mergeEnv } = require('../runtime')
+} from '../identity.js'
+import { validateDaemonEnv, mergeEnv } from '../runtime.js'
 
 const SERVICE_NAME = 'hypernotify-helper'
 const STARTUP_VALUE_NAME = 'HyperNotifyHelper'
@@ -48,7 +45,7 @@ function resolveHelperPaths (options = {}) {
     configHome = pathApi.join(home, 'AppData', 'Roaming')
     dataHome = pathApi.join(home, 'AppData', 'Local')
   } else {
-    const userProfile = env.USERPROFILE || env.HOME || os.homedir()
+    const userProfile = env.USERPROFILE || env.HOME || process.env.HOME
     home = pathApi.resolve(userProfile)
     configHome = env.APPDATA
       ? pathApi.resolve(env.APPDATA)
@@ -147,7 +144,7 @@ function createNotifier (options = {}) {
   const command = typeof options.command === 'string' && options.command.length > 0
     ? options.command
     : DEFAULT_POWERSHELL
-  const spawnImpl = typeof options.spawn === 'function' ? options.spawn : spawn
+  const spawnImpl = typeof options.spawn === 'function' ? options.spawn : execFileOriginal
   const baseEnv = options.env || process.env
   const scriptPath = options.scriptPath || DEFAULT_NOTIFY_SCRIPT
   const logger = options.logger || null
@@ -353,10 +350,6 @@ function psSingleQuote (value) {
   return "'" + String(value).replace(/'/g, "''") + "'"
 }
 
-// Used only when the daemon needs its own environment (for example
-// ELECTRON_RUN_AS_NODE=1 from an Electron app). Windows Run values cannot set
-// environment variables directly, so the Run value launches this small
-// built-in PowerShell wrapper instead of the executable directly.
 function buildLauncherScript (options = {}) {
   const pathApi = options.pathApi || path.win32
   const nodePath = options.nodePath || process.execPath
@@ -393,7 +386,7 @@ function buildLauncherStartupCommand (options = {}) {
 
 function createWindowsCommandRunner (options = {}) {
   const env = options.env || process.env
-  const execFileImpl = options.execFile || execFile
+  const execFileImpl = options.execFile || execFileOriginal
 
   return function runCommand (command, args) {
     return new Promise((resolve, reject) => {
@@ -639,7 +632,7 @@ async function stopRunningProcess (options, paths) {
   return running
 }
 
-async function startDaemon (options, paths) {
+function startDaemon (options, paths) {
   const nodePath = options.nodePath
   const daemonPath = options.daemonPath
   const env = options.env
@@ -687,7 +680,7 @@ async function installHelper (input, options = {}) {
     : null
   const paths = options.paths || resolveHelperPaths({ env, pathApi, appId: identity.appId })
   const runCommand = options.runCommand || createWindowsCommandRunner({ env })
-  const spawnImpl = options.spawn || spawn
+  const spawnImpl = options.spawn || execFileOriginal
   const nodePath = options.nodePath || process.execPath
   const daemonPath = options.daemonPath || DEFAULT_DAEMON_PATH
   const daemonEnv = validateDaemonEnv(options.daemonEnv)
@@ -1009,7 +1002,7 @@ function createWin32Adapter (options = {}) {
   }
 }
 
-module.exports = {
+export {
   SERVICE_NAME,
   STARTUP_VALUE_NAME,
   RUN_KEY,

@@ -1,9 +1,7 @@
-'use strict'
-
-const { createError } = require('../../src/errors')
-const { createLinuxAdapter } = require('./linux')
-const { createWin32Adapter } = require('./win32')
-const { createDarwinAdapter } = require('./darwin')
+import { createError } from '../../src/errors.js'
+import { createLinuxAdapter } from './linux.js'
+import { createWin32Adapter } from './win32.js'
+import { createDarwinAdapter } from './darwin.js'
 
 const PLATFORMS = Object.freeze(['linux', 'win32', 'darwin'])
 const ADAPTER_FACTORIES = Object.freeze({
@@ -21,7 +19,7 @@ function getPlatformAdapter (platform = process.platform, options = {}) {
   return create(options)
 }
 
-module.exports = {
+export {
   PLATFORMS,
   getPlatformAdapter
 }

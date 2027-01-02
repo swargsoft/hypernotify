@@ -1,8 +1,6 @@
-'use strict'
-
-const HyperNotify = require('..')
-const { validateHelperConfig, loadHelperConfig } = require('./config')
-const { getPlatformAdapter } = require('./platform')
+import HyperNotify from '../index.js'
+import { validateHelperConfig, loadHelperConfig } from './config.js'
+import { getPlatformAdapter } from './platform/index.js'
 
 function defaultLogger () {
   return {
@@ -154,14 +152,14 @@ async function main () {
   process.once('SIGTERM', () => { shutdown('SIGTERM') })
 }
 
-if (require.main === module) {
+if (import.meta.main) {
   main().catch((err) => {
     console.error(err && err.stack ? err.stack : err)
     process.exit(1)
   })
 }
 
-module.exports = {
+export {
   startHelper,
   parseArgs
 }

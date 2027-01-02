@@ -1,6 +1,5 @@
 // hypernotify — public API surface
 
-const HyperNotify = require('./HyperNotify')
+import HyperNotify from './src/HyperNotify.js'
 
-module.exports = HyperNotify
-module.exports.HyperNotify = HyperNotify
+export default HyperNotify

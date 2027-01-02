@@ -1,7 +1,4 @@
-'use strict'
-
-const service = require('../service')
-const notifier = require('../notifier')
+import { createLinuxAdapter } from './linux.js'
 
 function createLinuxAdapter () {
   return {
@@ -16,6 +13,6 @@ function createLinuxAdapter () {
   }
 }
 
-module.exports = {
+export {
   createLinuxAdapter
 }

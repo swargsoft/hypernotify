@@ -1,4 +1,4 @@
-module.exports = Object.freeze({
+export default Object.freeze({
   FORMAT_VERSION: 1,
   CORE_NAME: 'hypernotify',
   DELIVERY_CORE_PREFIX: 'hypernotify-delivery-',

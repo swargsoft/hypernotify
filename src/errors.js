@@ -7,11 +7,8 @@ class HyperNotifyError extends Error {
   }
 }
 
+export { createError, HyperNotifyError }
+
 function createError (code, message, cause) {
   return new HyperNotifyError(code, message, cause)
-}
-
-module.exports = {
-  HyperNotifyError,
-  createError
 }

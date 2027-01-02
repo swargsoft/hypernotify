@@ -1,6 +1,4 @@
-'use strict'
-
-const { createError } = require('../src/errors')
+import { createError } from '../src/errors.js'
 
 const ELECTRON_RUN_AS_NODE = 'ELECTRON_RUN_AS_NODE'
 const ENV_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/
@@ -50,7 +48,7 @@ function mergeEnv (env, daemonEnv) {
   return { ...env, ...daemonEnv }
 }
 
-module.exports = {
+export {
   ELECTRON_RUN_AS_NODE,
   isElectron,
   validateDaemonEnv,
