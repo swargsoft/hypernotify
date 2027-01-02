@@ -80,11 +80,11 @@ async function assertConfigMode (t, filePath) {
 test('helper-service: resolves XDG paths, HOME defaults and isolated helper home', function (t) {
   const home = path.resolve('/home/alice')
   const defaults = resolveHelperPaths({
-    env: { HOME: '/home/alice', HYPERNOTIFICATION_HELPER_HOME: '' }
+    env: { HOME: '/home/alice', HYPERNOTIFY_HELPER_HOME: '' }
   })
-  t.is(defaults.configPath, path.join(home, '.config', 'hypernotification-helper', 'config.json'))
-  t.is(defaults.storage, path.join(home, '.local', 'share', 'hypernotification-helper', 'receiver'))
-  t.is(defaults.unitPath, path.join(home, '.config', 'systemd', 'user', 'hypernotification-helper.service'))
+  t.is(defaults.configPath, path.join(home, '.config', 'hypernotify-helper', 'config.json'))
+  t.is(defaults.storage, path.join(home, '.local', 'share', 'hypernotify-helper', 'receiver'))
+  t.is(defaults.unitPath, path.join(home, '.config', 'systemd', 'user', 'hypernotify-helper.service'))
 
   const xdgConfig = path.resolve('/xdg/config')
   const xdgData = path.resolve('/xdg/data')
@@ -95,9 +95,9 @@ test('helper-service: resolves XDG paths, HOME defaults and isolated helper home
       XDG_DATA_HOME: '/xdg/data'
     }
   })
-  t.is(xdg.configPath, path.join(xdgConfig, 'hypernotification-helper', 'config.json'))
-  t.is(xdg.storage, path.join(xdgData, 'hypernotification-helper', 'receiver'))
-  t.is(xdg.unitPath, path.join(xdgConfig, 'systemd', 'user', 'hypernotification-helper.service'))
+  t.is(xdg.configPath, path.join(xdgConfig, 'hypernotify-helper', 'config.json'))
+  t.is(xdg.storage, path.join(xdgData, 'hypernotify-helper', 'receiver'))
+  t.is(xdg.unitPath, path.join(xdgConfig, 'systemd', 'user', 'hypernotify-helper.service'))
 
   const isolatedHome = path.resolve('/tmp/isolated-helper-home')
   const isolated = resolveHelperPaths({
@@ -105,12 +105,12 @@ test('helper-service: resolves XDG paths, HOME defaults and isolated helper home
       HOME: '/home/alice',
       XDG_CONFIG_HOME: '/should/not/use',
       XDG_DATA_HOME: '/should/not/use',
-      HYPERNOTIFICATION_HELPER_HOME: '/tmp/isolated-helper-home'
+      HYPERNOTIFY_HELPER_HOME: '/tmp/isolated-helper-home'
     }
   })
-  t.is(isolated.configPath, path.join(isolatedHome, '.config', 'hypernotification-helper', 'config.json'))
-  t.is(isolated.storage, path.join(isolatedHome, '.local', 'share', 'hypernotification-helper', 'receiver'))
-  t.is(isolated.unitPath, path.join(isolatedHome, '.config', 'systemd', 'user', 'hypernotification-helper.service'))
+  t.is(isolated.configPath, path.join(isolatedHome, '.config', 'hypernotify-helper', 'config.json'))
+  t.is(isolated.storage, path.join(isolatedHome, '.local', 'share', 'hypernotify-helper', 'receiver'))
+  t.is(isolated.unitPath, path.join(isolatedHome, '.config', 'systemd', 'user', 'hypernotify-helper.service'))
 })
 
 test('helper-service: builds a systemd user unit with quoted absolute ExecStart and login target', function (t) {
@@ -179,8 +179,8 @@ test('helper-service: default systemctl runner normalizes exit codes and rejects
 })
 
 test('helper-service: install writes 0600 config, creates storage, writes unit and runs systemctl', async function (t) {
-  const dir = await makeTempDir('hypernotification-service-install-')
-  const env = { HYPERNOTIFICATION_HELPER_HOME: dir }
+  const dir = await makeTempDir('hypernotify-service-install-')
+  const env = { HYPERNOTIFY_HELPER_HOME: dir }
   const paths = resolveHelperPaths({ env })
   const fake = fakeSystemctl()
 
@@ -233,8 +233,8 @@ test('helper-service: install writes 0600 config, creates storage, writes unit a
 })
 
 test('helper-service: install validates input and storage conflicts before touching files or systemctl', async function (t) {
-  const dir = await makeTempDir('hypernotification-service-invalid-')
-  const env = { HYPERNOTIFICATION_HELPER_HOME: dir }
+  const dir = await makeTempDir('hypernotify-service-invalid-')
+  const env = { HYPERNOTIFY_HELPER_HOME: dir }
   const paths = resolveHelperPaths({ env })
 
   try {
@@ -263,8 +263,8 @@ test('helper-service: install validates input and storage conflicts before touch
 })
 
 test('helper-service: reinstall updates config with mode 0600 and restarts an existing unit', async function (t) {
-  const dir = await makeTempDir('hypernotification-service-reinstall-')
-  const env = { HYPERNOTIFICATION_HELPER_HOME: dir }
+  const dir = await makeTempDir('hypernotify-service-reinstall-')
+  const env = { HYPERNOTIFY_HELPER_HOME: dir }
   const paths = resolveHelperPaths({ env })
   const fake = fakeSystemctl()
 
@@ -291,8 +291,8 @@ test('helper-service: reinstall updates config with mode 0600 and restarts an ex
 })
 
 test('helper-service: status reports not-installed, active and inactive without printing the full key', async function (t) {
-  const dir = await makeTempDir('hypernotification-service-status-')
-  const env = { HYPERNOTIFICATION_HELPER_HOME: dir }
+  const dir = await makeTempDir('hypernotify-service-status-')
+  const env = { HYPERNOTIFY_HELPER_HOME: dir }
 
   try {
     const missingFake = fakeSystemctl()
@@ -335,8 +335,8 @@ test('helper-service: status reports not-installed, active and inactive without 
 })
 
 test('helper-service: stop is idempotent and preserves config and storage', async function (t) {
-  const dir = await makeTempDir('hypernotification-service-stop-')
-  const env = { HYPERNOTIFICATION_HELPER_HOME: dir }
+  const dir = await makeTempDir('hypernotify-service-stop-')
+  const env = { HYPERNOTIFY_HELPER_HOME: dir }
   const paths = resolveHelperPaths({ env })
   const fake = fakeSystemctl()
 
@@ -370,8 +370,8 @@ test('helper-service: stop is idempotent and preserves config and storage', asyn
 })
 
 test('helper-service: uninstall removes service and config, preserves storage, and purges only on request', async function (t) {
-  const dir = await makeTempDir('hypernotification-service-uninstall-')
-  const env = { HYPERNOTIFICATION_HELPER_HOME: dir }
+  const dir = await makeTempDir('hypernotify-service-uninstall-')
+  const env = { HYPERNOTIFY_HELPER_HOME: dir }
   const paths = resolveHelperPaths({ env })
 
   try {
@@ -431,16 +431,16 @@ test('helper-service: uninstall removes service and config, preserves storage, a
 })
 
 test('helper-service: systemctl failures reject install and stop with SERVICE_COMMAND_FAILED', async function (t) {
-  const dir = await makeTempDir('hypernotification-service-fail-')
-  const env = { HYPERNOTIFICATION_HELPER_HOME: dir }
+  const dir = await makeTempDir('hypernotify-service-fail-')
+  const env = { HYPERNOTIFY_HELPER_HOME: dir }
 
   try {
     const failing = fakeSystemctl(() => ({ code: 1, stdout: '', stderr: 'denied' }))
     t.is(await expectCode(installHelper({ key: KEY }, { env, runSystemctl: failing.run }), 'SERVICE_COMMAND_FAILED'), null)
 
-    const dir2 = await makeTempDir('hypernotification-service-fail-stop-')
+    const dir2 = await makeTempDir('hypernotify-service-fail-stop-')
     try {
-      const env2 = { HYPERNOTIFICATION_HELPER_HOME: dir2 }
+      const env2 = { HYPERNOTIFY_HELPER_HOME: dir2 }
       await installHelper({ key: KEY }, { env: env2, runSystemctl: fakeSystemctl().run })
       const failStop = fakeSystemctl((args) => {
         if (args[1] === 'stop') return { code: 1, stdout: '', stderr: 'stop failed' }
@@ -506,8 +506,8 @@ test('helper-service: CLI parses commands and flags strictly', function (t) {
 })
 
 test('helper-service: CLI install/status/uninstall output avoids the full key and uses injected systemctl', async function (t) {
-  const dir = await makeTempDir('hypernotification-service-cli-')
-  const env = { HYPERNOTIFICATION_HELPER_HOME: dir }
+  const dir = await makeTempDir('hypernotify-service-cli-')
+  const env = { HYPERNOTIFY_HELPER_HOME: dir }
   const paths = resolveHelperPaths({ env })
   const fake = fakeSystemctl((args) => {
     if (args[1] === 'is-active') return { code: 0, stdout: 'active\n', stderr: '' }
@@ -526,7 +526,7 @@ test('helper-service: CLI install/status/uninstall output avoids the full key an
   try {
     const install = await runCli(['install', '--key', KEY, '--types', 'message,build.finished'], options)
     t.is(install.storage, paths.storage)
-    t.ok(out.join('\n').includes('Installed hypernotification helper.'))
+    t.ok(out.join('\n').includes('Installed hypernotify helper.'))
     t.ok(out.join('\n').includes(paths.configPath))
     t.is(out.join('\n').includes(KEY), false)
     t.is(err.length, 0)
@@ -546,7 +546,7 @@ test('helper-service: CLI install/status/uninstall output avoids the full key an
     fake.calls.length = 0
     const uninstall = await runCli(['uninstall'], options)
     t.is(uninstall.removedUnit, true)
-    t.ok(out.join('\n').includes('Uninstalled hypernotification helper.'))
+    t.ok(out.join('\n').includes('Uninstalled hypernotify helper.'))
     t.ok(out.join('\n').includes('(preserved)'))
     t.is(out.join('\n').includes(KEY), false)
     t.is(await exists(paths.configPath), false)
@@ -571,7 +571,7 @@ test('helper-service: CLI install/status/uninstall output avoids the full key an
 })
 
 test('helper-service: CLI main can report status without touching systemd when not installed', async function (t) {
-  const dir = await makeTempDir('hypernotification-service-cli-process-')
+  const dir = await makeTempDir('hypernotify-service-cli-process-')
   try {
     const { execFile } = require('node:child_process')
     // Keep this Linux-service test on the Linux adapter even when the suite runs on Windows,
@@ -585,7 +585,7 @@ test('helper-service: CLI main can report status without touching systemd when n
         path.resolve(__dirname, '../helper/cli.js'),
         'status'
       ], {
-        env: { ...process.env, HYPERNOTIFICATION_HELPER_HOME: dir, PATH: '' },
+        env: { ...process.env, HYPERNOTIFY_HELPER_HOME: dir, PATH: '' },
         encoding: 'utf8'
       }, (error, stdout, stderr) => {
         resolve({ code: error ? (typeof error.code === 'number' ? error.code : 1) : 0, stdout, stderr })
@@ -601,8 +601,8 @@ test('helper-service: CLI main can report status without touching systemd when n
 })
 
 test('helper-service: failed systemctl install rolls back config, icon and unit files', async function (t) {
-  const dir = await makeTempDir('hypernotification-service-rollback-')
-  const env = { HYPERNOTIFICATION_HELPER_HOME: dir }
+  const dir = await makeTempDir('hypernotify-service-rollback-')
+  const env = { HYPERNOTIFY_HELPER_HOME: dir }
   const paths = resolveHelperPaths({ env, appId: 'rollback-app' })
   const iconA = path.join(dir, 'a.png')
   const iconB = path.join(dir, 'b.png')

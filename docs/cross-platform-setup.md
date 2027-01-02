@@ -30,8 +30,8 @@ git --version
 These commands work the same in PowerShell, CMD, Bash, and Zsh once Git and Node are installed:
 
 ```sh
-git clone https://github.com/swargsoft/hypernotify.git hypernotification
-cd hypernotification
+git clone https://github.com/swargsoft/hypernotify.git hypernotify
+cd hypernotify
 npm ci
 ```
 
@@ -65,7 +65,7 @@ real startup entries, or touch real services/registry/LaunchAgents.
 Check that the core module loads and the helper CLI is present:
 
 ```sh
-node -e "const H = require('hypernotification'); console.log(typeof H)"
+node -e "const H = require('hypernotify'); console.log(typeof H)"
 node helper/cli.js help
 ```
 
@@ -85,14 +85,14 @@ npm pack --dry-run
 Terminal 1 (sender):
 
 ```powershell
-$env:HYPERNOTIFICATION_STORAGE = Join-Path $env:TEMP 'hypernotification-sender'
+$env:HYPERNOTIFY_STORAGE = Join-Path $env:TEMP 'hypernotify-sender'
 node examples/sender.js
 ```
 
 Copy the 64-character `Sender key: ...`. Terminal 2 (receiver):
 
 ```powershell
-$env:HYPERNOTIFICATION_STORAGE = Join-Path $env:TEMP 'hypernotification-receiver'
+$env:HYPERNOTIFY_STORAGE = Join-Path $env:TEMP 'hypernotify-receiver'
 node examples/receiver.js <sender-key> message
 ```
 
@@ -101,8 +101,8 @@ Type a line in the sender window and press Enter; the receiver prints it. Stop w
 Useful PowerShell variants:
 
 ```powershell
-# Use the default storage instead of HYPERNOTIFICATION_STORAGE:
-Remove-Item Env:HYPERNOTIFICATION_STORAGE -ErrorAction SilentlyContinue
+# Use the default storage instead of HYPERNOTIFY_STORAGE:
+Remove-Item Env:HYPERNOTIFY_STORAGE -ErrorAction SilentlyContinue
 
 # Filter multiple types:
 node examples/receiver.js <sender-key> message,build.finished
@@ -116,14 +116,14 @@ node examples/receiver.js <sender-key> message,build.finished
 Terminal 1 (sender):
 
 ```bat
-set HYPERNOTIFICATION_STORAGE=%TEMP%\hypernotification-sender
+set HYPERNOTIFY_STORAGE=%TEMP%\hypernotify-sender
 node examples\sender.js
 ```
 
 Copy the 64-character `Sender key: ...`. Terminal 2 (receiver):
 
 ```bat
-set HYPERNOTIFICATION_STORAGE=%TEMP%\hypernotification-receiver
+set HYPERNOTIFY_STORAGE=%TEMP%\hypernotify-receiver
 node examples\receiver.js <sender-key> message
 ```
 
@@ -132,7 +132,7 @@ Type a line in the sender window and press Enter; the receiver prints it. Stop w
 To clear the variable in a CMD session:
 
 ```bat
-set HYPERNOTIFICATION_STORAGE=
+set HYPERNOTIFY_STORAGE=
 ```
 
 ### Linux and macOS (Bash or Zsh)
@@ -140,19 +140,19 @@ set HYPERNOTIFICATION_STORAGE=
 Terminal 1 (sender):
 
 ```sh
-HYPERNOTIFICATION_STORAGE=/tmp/hypernotification-sender node examples/sender.js
+HYPERNOTIFY_STORAGE=/tmp/hypernotify-sender node examples/sender.js
 ```
 
 Copy the 64-character `Sender key: ...`. Terminal 2 (receiver):
 
 ```sh
-HYPERNOTIFICATION_STORAGE=/tmp/hypernotification-receiver node examples/receiver.js <sender-key> message
+HYPERNOTIFY_STORAGE=/tmp/hypernotify-receiver node examples/receiver.js <sender-key> message
 ```
 
 Or export the variable in each terminal before running:
 
 ```sh
-export HYPERNOTIFICATION_STORAGE="$HOME/hypernotification-data/sender"
+export HYPERNOTIFY_STORAGE="$HOME/hypernotify-data/sender"
 node examples/sender.js
 ```
 
@@ -202,9 +202,9 @@ node helper/cli.js install --key "<64-char-sender-key>" --types message
 node helper/cli.js status
 
 # Inspect the systemd user unit (if systemd --user is available)
-systemctl --user status hypernotification-helper
+systemctl --user status hypernotify-helper
 # journal logs when available:
-# journalctl --user -u hypernotification-helper
+# journalctl --user -u hypernotify-helper
 
 # Type a line in the sender terminal; confirm a desktop popup
 # (test on a real Linux desktop session with a working notification service)
@@ -228,10 +228,10 @@ node helper/cli.js stop --app-id my-app
 node helper/cli.js uninstall --app-id my-app --purge
 ```
 
-Linux paths default to `~/.config/hypernotification-helper/...` and
-`~/.local/share/hypernotification-helper/...` (or `XDG_CONFIG_HOME`/`XDG_DATA_HOME`); named apps
+Linux paths default to `~/.config/hypernotify-helper/...` and
+`~/.local/share/hypernotify-helper/...` (or `XDG_CONFIG_HOME`/`XDG_DATA_HOME`); named apps
 live under `apps/<app-id>/`. The systemd unit is
-`~/.config/systemd/user/hypernotification-helper[-<app-id>].service`. Enable/install runs
+`~/.config/systemd/user/hypernotify-helper[-<app-id>].service`. Enable/install runs
 `systemctl --user` (`daemon-reload`, `enable`, `start`/`restart`) and failures reject
 `SERVICE_COMMAND_FAILED` and roll back.
 
@@ -249,7 +249,7 @@ node helper/cli.js install --key '<64-char-sender-key>' --types message
 node helper/cli.js status
 
 # Inspect per-user startup entry (read-only)
-Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'HypernotificationHelper'
+Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'HyperNotifyHelper'
 
 # Type a line in the sender terminal; confirm a Windows toast appears
 
@@ -274,15 +274,15 @@ function New-TestPng ([string]$path, [System.Drawing.Color]$color) {
   $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
   $bmp.Dispose()
 }
-$iconA = Join-Path $env:TEMP 'hypernotification-app-a.png'
-$iconB = Join-Path $env:TEMP 'hypernotification-app-b.png'
+$iconA = Join-Path $env:TEMP 'hypernotify-app-a.png'
+$iconB = Join-Path $env:TEMP 'hypernotify-app-b.png'
 New-TestPng $iconA ([System.Drawing.Color]::FromArgb(255, 32, 120, 220))
 New-TestPng $iconB ([System.Drawing.Color]::FromArgb(255, 220, 90, 32))
 
 # Start two senders with separate storage in two windows and copy their keys:
-#   $env:HYPERNOTIFICATION_STORAGE = Join-Path $env:TEMP 'hypernotification-sender-a'
+#   $env:HYPERNOTIFY_STORAGE = Join-Path $env:TEMP 'hypernotify-sender-a'
 #   node examples/sender.js
-#   (and 'hypernotification-sender-b' in the second window)
+#   (and 'hypernotify-sender-b' in the second window)
 $keyA = '<64-char-sender-key-from-sender-A>'
 $keyB = '<64-char-sender-key-from-sender-B>'
 
@@ -291,12 +291,12 @@ node helper/cli.js install --key $keyB --app-id app-b --app-name 'App B' --icon 
 node helper/cli.js status --app-id app-a
 node helper/cli.js status --app-id app-b
 
-Get-ItemProperty 'HKCU:\Software\Classes\AppUserModelId\Hypernotification.Helper.app-a' |
+Get-ItemProperty 'HKCU:\Software\Classes\AppUserModelId\HyperNotify.Helper.app-a' |
   Select-Object DisplayName, IconUri
-Get-ItemProperty 'HKCU:\Software\Classes\AppUserModelId\Hypernotification.Helper.app-b' |
+Get-ItemProperty 'HKCU:\Software\Classes\AppUserModelId\HyperNotify.Helper.app-b' |
   Select-Object DisplayName, IconUri
 Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' |
-  Select-Object HypernotificationHelper-app-a, HypernotificationHelper-app-b
+  Select-Object HyperNotifyHelper-app-a, HyperNotifyHelper-app-b
 
 # Send from each sender window; each toast should show its own name/icon.
 # If custom identity is missing/fails at popup time, the helper logs
@@ -309,12 +309,12 @@ node helper/cli.js stop --app-id app-b
 node helper/cli.js uninstall --app-id app-b --purge
 ```
 
-Windows paths default to `%APPDATA%\hypernotification-helper\...` and
-`%LOCALAPPDATA%\hypernotification-helper\...`; named apps live under `apps\<app-id>\`. Startup is a
-`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value (`HypernotificationHelper` or
-`HypernotificationHelper-<app-id>`) with a 260-character command limit
+Windows paths default to `%APPDATA%\hypernotify-helper\...` and
+`%LOCALAPPDATA%\hypernotify-helper\...`; named apps live under `apps\<app-id>\`. Startup is a
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value (`HyperNotifyHelper` or
+`HyperNotifyHelper-<app-id>`) with a 260-character command limit
 (`STARTUP_COMMAND_TOO_LONG`). Custom identity uses per-app registry keys under
-`HKCU\Software\Classes\AppUserModelId\Hypernotification.Helper.<app-id>`.
+`HKCU\Software\Classes\AppUserModelId\HyperNotify.Helper.<app-id>`.
 
 ### Windows Command Prompt (CMD)
 
@@ -326,7 +326,7 @@ node helper\cli.js install --key "<64-char-sender-key>" --types message
 node helper\cli.js status
 
 rem Read-only check of the startup value:
-reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v HypernotificationHelper
+reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v HyperNotifyHelper
 
 rem Type a line in the sender window; confirm a popup appears.
 
@@ -352,7 +352,7 @@ node helper\cli.js uninstall --app-id my-app --purge
 man launchctl
 
 # Small standalone popup test first (may prompt to allow Script Editor/osascript notifications)
-/usr/bin/osascript -e 'display notification "Hypernotification test body" with title "Hypernotification"'
+/usr/bin/osascript -e 'display notification "HyperNotify test body" with title "HyperNotify"'
 
 # Read-only status first
 node helper/cli.js status
@@ -360,7 +360,7 @@ node helper/cli.js status
 # Install the legacy helper
 node helper/cli.js install --key "<64-char-sender-key>" --types message
 node helper/cli.js status
-launchctl print "gui/$(id -u)/hypernotification-helper"
+launchctl print "gui/$(id -u)/hypernotify-helper"
 
 # Type a line in the sender terminal; confirm a Notification Center banner
 # (sender shows as osascript/Script Editor; appName is a subtitle for named apps)
@@ -368,10 +368,10 @@ launchctl print "gui/$(id -u)/hypernotification-helper"
 # Named app example:
 # node helper/cli.js install --key "<64-char-sender-key>" --app-id app-a --app-name 'App A' --types message
 # node helper/cli.js status --app-id app-a
-# launchctl print "gui/$(id -u)/hypernotification-helper-app-a"
+# launchctl print "gui/$(id -u)/hypernotify-helper-app-a"
 
 # After logout/login, verify the LaunchAgent loaded automatically:
-# launchctl print "gui/$(id -u)/hypernotification-helper"
+# launchctl print "gui/$(id -u)/hypernotify-helper"
 # node helper/cli.js status
 
 # Remove LaunchAgent/config; receiver storage is kept unless --purge
@@ -381,16 +381,16 @@ node helper/cli.js uninstall
 node helper/cli.js status
 ```
 
-macOS paths default to `~/Library/Application Support/hypernotification-helper/...` (config,
+macOS paths default to `~/Library/Application Support/hypernotify-helper/...` (config,
 storage, copied icon, `helper.log`, `helper.err.log`) and
-`~/Library/LaunchAgents/hypernotification-helper[-<app-id>].plist`. `launchctl bootstrap`/`bootout`
+`~/Library/LaunchAgents/hypernotify-helper[-<app-id>].plist`. `launchctl bootstrap`/`bootout`
 /`print` with `gui/<uid>` targets are used. Custom sender name/icon in Notification Center are not
 possible with AppleScript `display notification`; `appName` is shown as the subtitle and `icon` is
 stored but not displayed.
 
 ## Isolated helper path override
 
-For Linux/macOS tests, `HYPERNOTIFICATION_HELPER_HOME` redirects path resolution:
+For Linux/macOS tests, `HYPERNOTIFY_HELPER_HOME` redirects path resolution:
 
 - Linux: `<home>/.config/...` and `<home>/.local/share/...`
 - Windows: `<home>\AppData\Roaming\...` and `<home>\AppData\Local\...`
@@ -406,7 +406,7 @@ package's automated tests inject fake adapters/runners instead.
 | OS | Notes / issues |
 | --- | --- |
 | Linux | Helper login startup expects a desktop session with `systemd --user` and a notification daemon reachable by `notify-send`. WSL2 is not the same as a real Linux desktop session; the WSL2 popup test failed because the notification service did not start. Real Linux desktop popup/login startup are **not tested** in this repository. |
-| Windows | No WSL/systemd/admin required. Use an absolute icon path (`(Resolve-Path .\icon.png).Path` in PowerShell; quoted full path in CMD). Long `Run` commands fail with `STARTUP_COMMAND_TOO_LONG` (260-char limit). `HYPERNOTIFICATION_HELPER_HOME` does not isolate real `HKCU` writes. Popup, login startup, custom identity, and two-app custom identity flow were verified on real Windows. |
+| Windows | No WSL/systemd/admin required. Use an absolute icon path (`(Resolve-Path .\icon.png).Path` in PowerShell; quoted full path in CMD). Long `Run` commands fail with `STARTUP_COMMAND_TOO_LONG` (260-char limit). `HYPERNOTIFY_HELPER_HOME` does not isolate real `HKCU` writes. Popup, login startup, custom identity, and two-app custom identity flow were verified on real Windows. |
 | macOS | Modern `launchctl` (`bootstrap`/`bootout`/`print`) is used; verify with `man launchctl`. First popups may prompt for Script Editor/osascript notification permission; check System Settings → Notifications. Sender name/icon are fixed by AppleScript to `osascript`/Script Editor. Adapter is fake-runner tested only; **not tested on a real Mac**. |
 | All | The public Hyperswarm DHT is used by default. Offline catch-up requires the sender or another peer holding the missing blocks to be online. `npm test` does not require the public network; demos and the default helper do. |
 

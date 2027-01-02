@@ -2,7 +2,7 @@ const test = require('brittle')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const b4a = require('b4a')
-const Hypernotification = require('..')
+const HyperNotify = require('..')
 const { startHelper } = require('../helper/daemon')
 const { createTestnet, waitFor, delay } = require('./helpers/testnet')
 const { makeTempDir, removeDir } = require('./helpers/temp')
@@ -18,7 +18,7 @@ function silentLogger () {
 }
 
 async function openReceiver (dir, key, node, received) {
-  const receiver = new Hypernotification(dir, { key, dht: node })
+  const receiver = new HyperNotify(dir, { key, dht: node })
   receiver.on('notification', (notification) => received.push(notification))
   await receiver.ready()
   await receiver.listen()
@@ -27,11 +27,11 @@ async function openReceiver (dir, key, node, received) {
 
 test('helper-daemon: receives and pops up notifications while the app is closed, using its own storage', async function (t) {
   const net = await createTestnet()
-  const dir = await makeTempDir('hypernotification-helper-daemon-')
+  const dir = await makeTempDir('hypernotify-helper-daemon-')
   const senderDir = path.join(dir, 'sender')
   const appDir = path.join(dir, 'app')
   const helperDir = path.join(dir, 'helper')
-  const sender = new Hypernotification(senderDir, { dht: net.createNode() })
+  const sender = new HyperNotify(senderDir, { dht: net.createNode() })
   let appReceiver = null
   let helper = null
 
@@ -100,8 +100,8 @@ test('helper-daemon: receives and pops up notifications while the app is closed,
 
 test('helper-daemon: restart does not replay popups and catches up missed matching types', async function (t) {
   const net = await createTestnet()
-  const dir = await makeTempDir('hypernotification-helper-restart-')
-  const sender = new Hypernotification(path.join(dir, 'sender'), { dht: net.createNode() })
+  const dir = await makeTempDir('hypernotify-helper-restart-')
+  const sender = new HyperNotify(path.join(dir, 'sender'), { dht: net.createNode() })
   let helper = null
 
   try {
@@ -156,8 +156,8 @@ test('helper-daemon: restart does not replay popups and catches up missed matchi
 
 test('helper-daemon: popup failures and malformed blocks do not stop delivery', async function (t) {
   const net = await createTestnet()
-  const dir = await makeTempDir('hypernotification-helper-errors-')
-  const sender = new Hypernotification(path.join(dir, 'sender'), { dht: net.createNode() })
+  const dir = await makeTempDir('hypernotify-helper-errors-')
+  const sender = new HyperNotify(path.join(dir, 'sender'), { dht: net.createNode() })
   let helper = null
 
   try {
@@ -202,7 +202,7 @@ test('helper-daemon: popup failures and malformed blocks do not stop delivery', 
 })
 
 test('helper-daemon: storage conflict rejects before opening any storage', async function (t) {
-  const dir = await makeTempDir('hypernotification-helper-conflict-')
+  const dir = await makeTempDir('hypernotify-helper-conflict-')
   const shared = path.join(dir, 'shared')
   try {
     let error = null

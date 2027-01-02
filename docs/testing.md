@@ -89,7 +89,7 @@ Use isolated test folders, not your production sender/receiver storage:
 ### Minimal integration test pattern
 
 This is a normal Node script pattern using the public API. Run it from a project where
-`hypernotification` is installed; it uses the default public DHT unless you pass a local test DHT
+`hypernotify` is installed; it uses the default public DHT unless you pass a local test DHT
 through `options.dht`. Use temporary folders and clean them up.
 
 ```js
@@ -97,7 +97,7 @@ const fs = require('node:fs/promises')
 const os = require('node:os')
 const path = require('node:path')
 const assert = require('node:assert')
-const Hypernotification = require('hypernotification')
+const HyperNotify = require('hypernotify')
 
 async function waitFor (predicate, timeoutMs = 30000) {
   const start = Date.now()
@@ -109,7 +109,7 @@ async function waitFor (predicate, timeoutMs = 30000) {
 
 async function main () {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'hn-app-test-'))
-  const sender = new Hypernotification(path.join(root, 'sender'))
+  const sender = new HyperNotify(path.join(root, 'sender'))
   let receiver = null
   let secondReceiver = null
 
@@ -118,7 +118,7 @@ async function main () {
     await sender.listen()
 
     const sent = []
-    receiver = new Hypernotification(path.join(root, 'receiver'), {
+    receiver = new HyperNotify(path.join(root, 'receiver'), {
       key: sender.key,
       types: ['message']
     })
@@ -146,7 +146,7 @@ async function main () {
 
     // Clean restart: no replay, read state persists.
     await receiver.close()
-    receiver = new Hypernotification(path.join(root, 'receiver'), {
+    receiver = new HyperNotify(path.join(root, 'receiver'), {
       key: sender.key,
       types: ['message']
     })
@@ -159,7 +159,7 @@ async function main () {
     assert.strictEqual(await receiver.unreadCount(), 1)
 
     // Independent receiver has its own read state.
-    secondReceiver = new Hypernotification(path.join(root, 'receiver-2'), {
+    secondReceiver = new HyperNotify(path.join(root, 'receiver-2'), {
       key: sender.key,
       types: ['message']
     })
@@ -208,7 +208,7 @@ background daemon. For your app integration test:
 
 Important caveats:
 
-- `HYPERNOTIFICATION_HELPER_HOME` only redirects file paths (and on Linux the path under which
+- `HYPERNOTIFY_HELPER_HOME` only redirects file paths (and on Linux the path under which
   files are written). It does **not** make install safe from OS side effects: Linux still calls
   `systemctl --user`, Windows still writes real `HKCU` Run/registry values and starts the daemon,
   and macOS still calls `launchctl bootstrap`. Do not treat it as full isolation.

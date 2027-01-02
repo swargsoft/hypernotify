@@ -205,7 +205,7 @@ async function runCli (argv, options = {}) {
     if (parsed.appName !== undefined) input.appName = parsed.appName
     if (parsed.icon !== undefined) input.icon = parsed.icon
     const result = await adapter.installHelper(input, shared)
-    stdout('Installed hypernotification helper.')
+    stdout('Installed hypernotify helper.')
     if (result.appId !== undefined) {
       stdout('app: ' + result.appId)
       if (result.appName !== null && result.appName !== undefined) stdout('app name: ' + result.appName)
@@ -248,9 +248,9 @@ async function runCli (argv, options = {}) {
     const result = await adapter.uninstallHelper(uninstallOptions)
     const removedStartup = Boolean(result.removedUnit || result.removedStartup)
     if (removedStartup || result.removedConfig || result.purgedStorage) {
-      stdout('Uninstalled hypernotification helper.')
+      stdout('Uninstalled hypernotify helper.')
     } else {
-      stdout('Hypernotification helper is not installed.')
+      stdout('HyperNotify helper is not installed.')
     }
     stdout('storage: ' + result.storage + (result.purgedStorage ? ' (removed)' : ' (preserved)'))
     return result
@@ -267,7 +267,7 @@ async function main () {
     })
   } catch (err) {
     const code = err && err.code ? ' [' + err.code + ']' : ''
-    console.error('hypernotification helper: ' + ((err && err.message) || String(err)) + code)
+    console.error('hypernotify helper: ' + ((err && err.message) || String(err)) + code)
     if (err && err.code === 'INVALID_CLI_ARGS') console.error(USAGE)
     process.exitCode = 1
   }

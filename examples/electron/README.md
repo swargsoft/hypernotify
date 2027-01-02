@@ -7,7 +7,7 @@ renderer/app.js <-> window.bridge (preload.js)
                 <-> electron/main.js <-> FramedStream(Bare.IPC) <-> workers/main.js (Bare, CommonJS)
 ```
 
-- `workers/main.js` runs in Bare, uses `require('hypernotification')`, and owns the
+- `workers/main.js` runs in Bare, uses `require('hypernotify')`, and owns the
   Hyperswarm/Corestore connection. It forwards `'notification'` and `'warning'` events to the
   Electron main process as JSON messages and handles `init`, `send`, `list`,
   `unreadCount`, and `markRead` requests.
@@ -31,11 +31,11 @@ renderer/app.js <-> window.bridge (preload.js)
 2. Add this package to the template app:
 
    ```sh
-   npm install hypernotification
+   npm install hypernotify
    ```
 
    If the package is not published to your registry, install a local clone or tarball instead
-   (for example `npm install ../hypernotification`); see
+   (for example `npm install ../hypernotify`); see
    [Installation](../../docs/installation.md).
 
 3. Replace the template worker, main process, preload, and renderer files with the
@@ -59,7 +59,7 @@ renderer/app.js <-> window.bridge (preload.js)
    its inbox. Closing and reopening the Electron app preserves the key, delivery cursor,
    and local read state.
 
-The worker uses the template's persistent app storage directory for Hypernotification
+The worker uses the template's persistent app storage directory for HyperNotify
 data. No additional preload methods are required because the example uses the template's
 generic worker IPC channel. The desktop popup needs an OS/session that supports Electron
 notifications.

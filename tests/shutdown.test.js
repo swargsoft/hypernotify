@@ -1,5 +1,5 @@
 const test = require('brittle')
-const Hypernotification = require('..')
+const HyperNotify = require('..')
 const { createTestnet, waitFor, delay } = require('./helpers/testnet')
 const { makeTempDir, removeDir } = require('./helpers/temp')
 
@@ -15,7 +15,7 @@ async function expectCode (promise, code) {
 
 test('shutdown: close is idempotent, safe before ready, and all methods reject CLOSED', async function (t) {
   const dir = await makeTempDir()
-  const instance = new Hypernotification(dir + '/sender')
+  const instance = new HyperNotify(dir + '/sender')
 
   try {
     const first = instance.close()
@@ -38,7 +38,7 @@ test('shutdown: close is idempotent, safe before ready, and all methods reject C
 test('shutdown: repeated ready/listen share work and do not duplicate events', async function (t) {
   const net = await createTestnet()
   const dir = await makeTempDir()
-  const sender = new Hypernotification(dir + '/sender', { dht: net.createNode() })
+  const sender = new HyperNotify(dir + '/sender', { dht: net.createNode() })
   let receiver = null
 
   try {
@@ -50,7 +50,7 @@ test('shutdown: repeated ready/listen share work and do not duplicate events', a
     t.is(senderListen, sender.listen())
     await senderListen
 
-    receiver = new Hypernotification(dir + '/receiver', {
+    receiver = new HyperNotify(dir + '/receiver', {
       key: sender.key,
       dht: net.createNode()
     })
@@ -88,12 +88,12 @@ test('shutdown: close resolves promptly during pending listen and blocked catch-
   const dir = await makeTempDir()
 
   try {
-    const sender = new Hypernotification(dir + '/sender', { dht: net.createNode() })
+    const sender = new HyperNotify(dir + '/sender', { dht: net.createNode() })
     await sender.ready()
     const key = sender.key
     await sender.close()
 
-    const receiver = new Hypernotification(dir + '/receiver', {
+    const receiver = new HyperNotify(dir + '/receiver', {
       key,
       dht: net.createNode()
     })
@@ -107,7 +107,7 @@ test('shutdown: close resolves promptly during pending listen and blocked catch-
     await receiver.close()
     t.ok(Date.now() - start < 5000, 'close completes promptly')
 
-    const pendingReceiver = new Hypernotification(dir + '/pending', {
+    const pendingReceiver = new HyperNotify(dir + '/pending', {
       key,
       dht: net.createNode()
     })

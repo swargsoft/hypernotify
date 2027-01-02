@@ -1,6 +1,6 @@
 const test = require('brittle')
 const b4a = require('b4a')
-const Hypernotification = require('..')
+const HyperNotify = require('..')
 const { createTestnet, waitFor, delay } = require('./helpers/testnet')
 const { makeTempDir, removeDir } = require('./helpers/temp')
 
@@ -21,7 +21,7 @@ function blockFor (key, index, patch = {}) {
 test('malformed-remote: invalid/unsupported blocks warn and are skipped, not delivered or replayed', async function (t) {
   const net = await createTestnet()
   const dir = await makeTempDir()
-  const sender = new Hypernotification(dir + '/sender', { dht: net.createNode() })
+  const sender = new HyperNotify(dir + '/sender', { dht: net.createNode() })
   let receiver = null
 
   try {
@@ -58,7 +58,7 @@ test('malformed-remote: invalid/unsupported blocks warn and are skipped, not del
     })
     t.is(valid.id, key + ':' + invalid.length)
 
-    receiver = new Hypernotification(dir + '/receiver', {
+    receiver = new HyperNotify(dir + '/receiver', {
       key,
       dht: net.createNode()
     })
@@ -106,7 +106,7 @@ test('malformed-remote: invalid/unsupported blocks warn and are skipped, not del
     await receiver.markAsRead(valid.id)
     await receiver.close()
 
-    receiver = new Hypernotification(dir + '/receiver', {
+    receiver = new HyperNotify(dir + '/receiver', {
       key,
       dht: net.createNode()
     })

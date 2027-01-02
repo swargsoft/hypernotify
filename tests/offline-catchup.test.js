@@ -1,12 +1,12 @@
 const test = require('brittle')
-const Hypernotification = require('..')
+const HyperNotify = require('..')
 const { createTestnet, waitFor } = require('./helpers/testnet')
 const { makeTempDir, removeDir } = require('./helpers/temp')
 
 test('offline-catchup: fresh receiver drains backlog in order once sender comes online', async function (t) {
   const net = await createTestnet()
   const dir = await makeTempDir()
-  const sender = new Hypernotification(dir + '/sender', { dht: net.createNode() })
+  const sender = new HyperNotify(dir + '/sender', { dht: net.createNode() })
   let receiver = null
 
   try {
@@ -24,7 +24,7 @@ test('offline-catchup: fresh receiver drains backlog in order once sender comes 
       }))
     }
 
-    receiver = new Hypernotification(dir + '/receiver', {
+    receiver = new HyperNotify(dir + '/receiver', {
       key: sender.key,
       dht: net.createNode()
     })

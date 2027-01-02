@@ -6,14 +6,14 @@
 
 const path = require('node:path')
 const readline = require('node:readline')
-const Hypernotification = require('..')
+const HyperNotify = require('..')
 
 const storage =
-  process.env.HYPERNOTIFICATION_STORAGE ||
-  path.join(process.cwd(), 'hypernotification-data', 'sender')
+  process.env.HYPERNOTIFY_STORAGE ||
+  path.join(process.cwd(), 'hypernotify-data', 'sender')
 
 async function main () {
-  const sender = new Hypernotification(storage)
+  const sender = new HyperNotify(storage)
 
   await sender.ready()
   await sender.listen()

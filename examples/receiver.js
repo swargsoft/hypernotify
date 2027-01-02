@@ -3,10 +3,10 @@
 
 // CommonJS Node example:
 //   node examples/receiver.js <sender-key> [type ...]
-// Optional environment variable: HYPERNOTIFICATION_STORAGE=<dir>
+// Optional environment variable: HYPERNOTIFY_STORAGE=<dir>
 
 const path = require('node:path')
-const Hypernotification = require('..')
+const HyperNotify = require('..')
 
 async function main () {
   const key = process.argv[2]
@@ -22,13 +22,13 @@ async function main () {
   }
 
   const storage =
-    process.env.HYPERNOTIFICATION_STORAGE ||
-    path.join(process.cwd(), 'hypernotification-data', 'receiver', key.slice(0, 12))
+    process.env.HYPERNOTIFY_STORAGE ||
+    path.join(process.cwd(), 'hypernotify-data', 'receiver', key.slice(0, 12))
 
   const options = { key }
   if (types.length > 0) options.types = types
 
-  const receiver = new Hypernotification(storage, options)
+  const receiver = new HyperNotify(storage, options)
 
   receiver.on('notification', (notification) => {
     console.log('')

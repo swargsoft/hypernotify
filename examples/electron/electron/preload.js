@@ -1,5 +1,5 @@
 // hello-pear-electron preload bridge. The generic worker IPC methods are enough
-// for hypernotification; the renderer talks to the worker through window.bridge.
+// for hypernotify; the renderer talks to the worker through window.bridge.
 
 const { contextBridge, ipcRenderer } = require('electron')
 

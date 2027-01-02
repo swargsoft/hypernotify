@@ -1,8 +1,8 @@
 module.exports = Object.freeze({
   FORMAT_VERSION: 1,
-  CORE_NAME: 'hypernotification',
-  DELIVERY_CORE_PREFIX: 'hypernotification-delivery-',
-  READ_CORE_PREFIX: 'hypernotification-read-',
+  CORE_NAME: 'hypernotify',
+  DELIVERY_CORE_PREFIX: 'hypernotify-delivery-',
+  READ_CORE_PREFIX: 'hypernotify-read-',
   MAX_BLOCK_BYTES: 16384,
   MAX_TYPE_BYTES: 64,
   MAX_TITLE_BYTES: 256,

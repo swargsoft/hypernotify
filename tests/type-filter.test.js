@@ -1,12 +1,12 @@
 const test = require('brittle')
-const Hypernotification = require('..')
+const HyperNotify = require('..')
 const { createTestnet, waitFor } = require('./helpers/testnet')
 const { makeTempDir, removeDir } = require('./helpers/temp')
 
 test('type filters: selected types are delivered, others are skipped and not markable', async function (t) {
   const net = await createTestnet()
   const dir = await makeTempDir()
-  const sender = new Hypernotification(dir + '/sender', { dht: net.createNode() })
+  const sender = new HyperNotify(dir + '/sender', { dht: net.createNode() })
   let receiver
   let fresh
   let none
@@ -20,7 +20,7 @@ test('type filters: selected types are delivered, others are skipped and not mar
     const b2 = await sender.send({ type: 'b', title: 'B2' })
     const a3 = await sender.send({ type: 'a', title: 'A3' })
 
-    receiver = new Hypernotification(dir + '/receiver', {
+    receiver = new HyperNotify(dir + '/receiver', {
       key: sender.key,
       types: ['a', 'b', 'a'],
       dht: net.createNode()
@@ -52,7 +52,7 @@ test('type filters: selected types are delivered, others are skipped and not mar
     receiver = null
 
     await sender.send({ type: 'a', title: 'A4' })
-    const restarted = new Hypernotification(dir + '/receiver', {
+    const restarted = new HyperNotify(dir + '/receiver', {
       key: sender.key,
       dht: net.createNode()
     })
@@ -65,7 +65,7 @@ test('type filters: selected types are delivered, others are skipped and not mar
     receiver = restarted
 
     // Fresh storage with no filter catches up every historic block, in order.
-    fresh = new Hypernotification(dir + '/fresh', {
+    fresh = new HyperNotify(dir + '/fresh', {
       key: sender.key,
       types: ['c'],
       dht: net.createNode()
@@ -78,7 +78,7 @@ test('type filters: selected types are delivered, others are skipped and not mar
     t.is(freshEvents[0].id, c1.id)
 
     // An empty filter receives nothing, advances its ledger, and stats stay empty.
-    none = new Hypernotification(dir + '/none', {
+    none = new HyperNotify(dir + '/none', {
       key: sender.key,
       types: [],
       dht: net.createNode()

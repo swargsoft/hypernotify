@@ -1,3 +1,6 @@
-const Hypernotification = require('./src/hypernotification')
+// hypernotify — public API surface
 
-module.exports = Hypernotification
+const HyperNotify = require('./HyperNotify')
+
+module.exports = HyperNotify
+module.exports.HyperNotify = HyperNotify

@@ -6,16 +6,16 @@ delivery cursor, and read state. It never opens your app's receiver storage and 
 opens the helper's storage (unless you open those paths yourself). Your app and the helper may
 therefore receive the same notification independently.
 
-- **Node API:** `require('hypernotification/helper')` — Node-only; see
+- **Node API:** `require('hypernotify/helper')` — Node-only; see
   [API Reference](api-reference.md#helper-api)
-- **CLI:** `node helper/cli.js ...` or `npx hypernotification-helper ...`
+- **CLI:** `node helper/cli.js ...` or `npx hypernotify-helper ...`
 - **Supported platforms:** Linux (`systemd --user` + `notify-send`), native Windows (PowerShell
   5.1 WinRT toast + `HKCU` Run startup), and macOS (LaunchAgent + `/usr/bin/osascript`). Other
   platforms reject with `UNSUPPORTED_PLATFORM`.
 
 > **Warning:** installing/enabling the helper creates a per-user login startup entry and starts a
-> background daemon immediately. `npm install`, importing `hypernotification`, and importing
-> `hypernotification/helper` do **not** do this. Only call `enable`/`install` or run the CLI
+> background daemon immediately. `npm install`, importing `hypernotify`, and importing
+> `hypernotify/helper` do **not** do this. Only call `enable`/`install` or run the CLI
 > `install` when you want those changes.
 
 ## Quick controls
@@ -24,7 +24,7 @@ therefore receive the same notification independently.
 
 ```js
 const path = require('node:path')
-const helper = require('hypernotification/helper')
+const helper = require('hypernotify/helper')
 
 // Safe on every app start:
 const result = await helper.enable({
@@ -60,10 +60,10 @@ node helper/cli.js uninstall
 From a consuming app, the package `bin` entry provides the same command:
 
 ```sh
-npx hypernotification-helper install --key <64-character-sender-key> \
+npx hypernotify-helper install --key <64-character-sender-key> \
   --app-id my-app --app-name "My App" --icon /absolute/path/to/icon.png
-npx hypernotification-helper status --app-id my-app
-npx hypernotification-helper uninstall --app-id my-app
+npx hypernotify-helper status --app-id my-app
+npx hypernotify-helper uninstall --app-id my-app
 ```
 
 Full command/flag rules are in the [CLI reference](api-reference.md#helper-cli).
@@ -146,14 +146,14 @@ and UNC paths and separator normalization. On POSIX paths are compared after res
 
 Implemented using a per-user systemd service and `notify-send`.
 
-Default paths (with `HYPERNOTIFICATION_HELPER_HOME` override):
+Default paths (with `HYPERNOTIFY_HELPER_HOME` override):
 
 | Item | Legacy helper | Named app `appId` |
 | --- | --- | --- |
-| Config | `$XDG_CONFIG_HOME/hypernotification-helper/config.json` (default `~/.config/...`) | `$XDG_CONFIG_HOME/hypernotification-helper/apps/<app-id>/config.json` |
-| Helper storage | `$XDG_DATA_HOME/hypernotification-helper/receiver` (default `~/.local/share/...`) | `$XDG_DATA_HOME/hypernotification-helper/apps/<app-id>/receiver` |
-| Copied icon | helper data dir `icon.png` when configured | `$XDG_DATA_HOME/hypernotification-helper/apps/<app-id>/icon.png` |
-| systemd user unit | `$XDG_CONFIG_HOME/systemd/user/hypernotification-helper.service` | `$XDG_CONFIG_HOME/systemd/user/hypernotification-helper-<app-id>.service` |
+| Config | `$XDG_CONFIG_HOME/hypernotify-helper/config.json` (default `~/.config/...`) | `$XDG_CONFIG_HOME/hypernotify-helper/apps/<app-id>/config.json` |
+| Helper storage | `$XDG_DATA_HOME/hypernotify-helper/receiver` (default `~/.local/share/...`) | `$XDG_DATA_HOME/hypernotify-helper/apps/<app-id>/receiver` |
+| Copied icon | helper data dir `icon.png` when configured | `$XDG_DATA_HOME/hypernotify-helper/apps/<app-id>/icon.png` |
+| systemd user unit | `$XDG_CONFIG_HOME/systemd/user/hypernotify-helper.service` | `$XDG_CONFIG_HOME/systemd/user/hypernotify-helper-<app-id>.service` |
 
 Behavior:
 
@@ -179,7 +179,7 @@ package does not perform. **Verification status:** Linux popup on WSL2 failed be
 notification service did not start; Linux desktop popup and login startup have **not been tested
 on a real Linux desktop**.
 
-`HYPERNOTIFICATION_HELPER_HOME` on Linux overrides the home used for `.config` and `.local/share`
+`HYPERNOTIFY_HELPER_HOME` on Linux overrides the home used for `.config` and `.local/share`
 paths; `XDG_CONFIG_HOME`/`XDG_DATA_HOME` are used otherwise. It does not replace the real systemd
 user manager.
 
@@ -188,17 +188,17 @@ user manager.
 The helper runs as a native Windows Node process without WSL, `systemd`, `notify-send`, or
 administrator elevation.
 
-Default paths (with `HYPERNOTIFICATION_HELPER_HOME` override):
+Default paths (with `HYPERNOTIFY_HELPER_HOME` override):
 
 | Item | Legacy helper | Named app `appId` |
 | --- | --- | --- |
-| Config | `%APPDATA%\hypernotification-helper\config.json` | `%APPDATA%\hypernotification-helper\apps\<app-id>\config.json` |
-| Helper storage | `%LOCALAPPDATA%\hypernotification-helper\receiver` | `%LOCALAPPDATA%\hypernotification-helper\apps\<app-id>\receiver` |
-| PID file | `%LOCALAPPDATA%\hypernotification-helper\helper.pid` | `%LOCALAPPDATA%\hypernotification-helper\apps\<app-id>\helper.pid` |
-| Copied icon | `%LOCALAPPDATA%\hypernotification-helper\icon.png` when configured | `%LOCALAPPDATA%\hypernotification-helper\apps\<app-id>\icon.png` |
-| Login startup | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value `HypernotificationHelper` | Same key, value `HypernotificationHelper-<app-id>` |
-| Custom identity registry | none (uses built-in PowerShell AUMID) | `HKCU\Software\Classes\AppUserModelId\Hypernotification.Helper.<app-id>` |
-| PowerShell launcher | `%LOCALAPPDATA%\hypernotification-helper\start-helper.ps1` when `daemonEnv` is set | `%LOCALAPPDATA%\hypernotification-helper\apps\<app-id>\start-helper.ps1` when `daemonEnv` is set |
+| Config | `%APPDATA%\hypernotify-helper\config.json` | `%APPDATA%\hypernotify-helper\apps\<app-id>\config.json` |
+| Helper storage | `%LOCALAPPDATA%\hypernotify-helper\receiver` | `%LOCALAPPDATA%\hypernotify-helper\apps\<app-id>\receiver` |
+| PID file | `%LOCALAPPDATA%\hypernotify-helper\helper.pid` | `%LOCALAPPDATA%\hypernotify-helper\apps\<app-id>\helper.pid` |
+| Copied icon | `%LOCALAPPDATA%\hypernotify-helper\icon.png` when configured | `%LOCALAPPDATA%\hypernotify-helper\apps\<app-id>\icon.png` |
+| Login startup | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value `HyperNotifyHelper` | Same key, value `HyperNotifyHelper-<app-id>` |
+| Custom identity registry | none (uses built-in PowerShell AUMID) | `HKCU\Software\Classes\AppUserModelId\HyperNotify.Helper.<app-id>` |
+| PowerShell launcher | `%LOCALAPPDATA%\hypernotify-helper\start-helper.ps1` when `daemonEnv` is set | `%LOCALAPPDATA%\hypernotify-helper\apps\<app-id>\start-helper.ps1` when `daemonEnv` is set |
 
 Behavior:
 
@@ -208,8 +208,8 @@ Behavior:
   <script>` and `shell: false`. No shortcut is created.
 - Legacy/default identity and fallback is the built-in Windows PowerShell AppUserModelID
   `{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe`.
-- Title/body/icon hint are passed through environment variables (`HYPERNOTIFICATION_POPUP_TITLE`,
-  `HYPERNOTIFICATION_POPUP_BODY`, `HYPERNOTIFICATION_POPUP_ICON`) and inserted as XML text nodes, so
+- Title/body/icon hint are passed through environment variables (`HYPERNOTIFY_POPUP_TITLE`,
+  `HYPERNOTIFY_POPUP_BODY`, `HYPERNOTIFY_POPUP_ICON`) and inserted as XML text nodes, so
   quotes, `<`, `&`, Unicode, and newlines are safe. Body falls back to notification type when
   empty; high priority uses the `Warning` toast icon hint (`Info` otherwise).
 - **Custom identity:** when a named app has `appName` and/or `icon`, install writes `DisplayName`
@@ -235,7 +235,7 @@ Behavior:
 **Verification status:** real Windows testing confirmed the popup, login startup after sign-in,
 and custom registry identity. Two isolated apps with custom identity (`--app-id`/`--app-name`/
 `--icon`) were tested on real Windows and worked. Fake `reg.exe`/`taskkill.exe`/`powershell.exe`
-runner tests also run on Linux. `HYPERNOTIFICATION_HELPER_HOME` maps overridden paths to
+runner tests also run on Linux. `HYPERNOTIFY_HELPER_HOME` maps overridden paths to
 `AppData\Roaming` and `AppData\Local` under that home; it redirects files but does **not** isolate
 the real `HKCU` Run/registry writes or process launch.
 
@@ -243,26 +243,26 @@ the real `HKCU` Run/registry writes or process launch.
 
 Uses Node built-ins plus `/usr/bin/osascript` and `/bin/launchctl`.
 
-Default paths (with `HYPERNOTIFICATION_HELPER_HOME` override):
+Default paths (with `HYPERNOTIFY_HELPER_HOME` override):
 
 | Item | Legacy helper | Named app `appId` |
 | --- | --- | --- |
-| Config | `~/Library/Application Support/hypernotification-helper/config.json` | `~/Library/Application Support/hypernotification-helper/apps/<app-id>/config.json` |
-| Helper storage | `~/Library/Application Support/hypernotification-helper/receiver` | `~/Library/Application Support/hypernotification-helper/apps/<app-id>/receiver` |
-| Logs | `~/Library/Application Support/hypernotification-helper/helper.log` and `helper.err.log` | `~/Library/Application Support/hypernotification-helper/apps/<app-id>/helper.log` and `helper.err.log` |
-| Copied icon | `~/Library/Application Support/hypernotification-helper/icon.png` when configured | `~/Library/Application Support/hypernotification-helper/apps/<app-id>/icon.png` |
-| LaunchAgent plist | `~/Library/LaunchAgents/hypernotification-helper.plist` | `~/Library/LaunchAgents/hypernotification-helper-<app-id>.plist` |
+| Config | `~/Library/Application Support/hypernotify-helper/config.json` | `~/Library/Application Support/hypernotify-helper/apps/<app-id>/config.json` |
+| Helper storage | `~/Library/Application Support/hypernotify-helper/receiver` | `~/Library/Application Support/hypernotify-helper/apps/<app-id>/receiver` |
+| Logs | `~/Library/Application Support/hypernotify-helper/helper.log` and `helper.err.log` | `~/Library/Application Support/hypernotify-helper/apps/<app-id>/helper.log` and `helper.err.log` |
+| Copied icon | `~/Library/Application Support/hypernotify-helper/icon.png` when configured | `~/Library/Application Support/hypernotify-helper/apps/<app-id>/icon.png` |
+| LaunchAgent plist | `~/Library/LaunchAgents/hypernotify-helper.plist` | `~/Library/LaunchAgents/hypernotify-helper-<app-id>.plist` |
 
 Behavior:
 
-- Plist has unique `Label` (`hypernotification-helper` or `hypernotification-helper-<app-id>`),
+- Plist has unique `Label` (`hypernotify-helper` or `hypernotify-helper-<app-id>`),
   `RunAtLoad` true, absolute `ProgramArguments`, optional `StandardOutPath`/`StandardErrorPath`,
   and optional `EnvironmentVariables` (for `ELECTRON_RUN_AS_NODE` or `daemonEnv`). Config, plist,
   and icon are written with mode `0600`.
 - Popups use `/usr/bin/osascript` `display notification` with `-e` argument arrays and no shell.
   Title/body/subtitle are read from environment variables via AppleScript
-  `system attribute` (`HYPERNOTIFICATION_POPUP_TITLE`, `HYPERNOTIFICATION_POPUP_BODY`,
-  `HYPERNOTIFICATION_POPUP_SUBTITLE`), so quotes, XML metacharacters, Unicode, and newlines are
+  `system attribute` (`HYPERNOTIFY_POPUP_TITLE`, `HYPERNOTIFY_POPUP_BODY`,
+  `HYPERNOTIFY_POPUP_SUBTITLE`), so quotes, XML metacharacters, Unicode, and newlines are
   safe. Body falls back to notification type if empty. Failures are logged as `NOTIFY_FAILED`
   without stopping the daemon. Priority is not mapped to a macOS alert style.
 - **Custom sender limitation:** AppleScript `display notification` accepts only body, `with title`,
@@ -300,7 +300,7 @@ await helper.enable(
   { key: senderKey, appId: 'my-app', appName: 'My App' },
   {
     nodePath: 'C:\\Program Files\\nodejs\\node.exe',
-    daemonPath: 'C:\\Program Files\\My App\\helper-runtime\\node_modules\\hypernotification\\helper\\daemon.js'
+    daemonPath: 'C:\\Program Files\\My App\\helper-runtime\\node_modules\\hypernotify\\helper\\daemon.js'
   }
 )
 ```
@@ -317,12 +317,12 @@ paths** to:
 
 - the Node/Electron executable (`process.execPath`, or `nodePath` override),
 - `helper/daemon.js` inside this package (for example
-  `node_modules/hypernotification/helper/daemon.js`, or `daemonPath` override),
+  `node_modules/hypernotify/helper/daemon.js`, or `daemonPath` override),
 - the helper config file under the OS-specific helper data/config directory.
 
 Consequences:
 
-- **Update in place** (`npm install hypernotification@<newer>` in the same folder): the stored
+- **Update in place** (`npm install hypernotify@<newer>` in the same folder): the stored
   `daemon.js` path points to the updated file, so the next start/login loads new code. An
   already-running daemon keeps old code until you reinstall (which stops the old daemon and starts
   a new one) or restart the session. Re-run `install` if the Node executable path changed.
@@ -345,8 +345,8 @@ Create a JSON config (Linux paths shown; Windows uses absolute drive paths):
   "v": 1,
   "key": "<64-character-sender-key>",
   "types": ["message"],
-  "storage": "/home/you/.local/share/hypernotification-helper/receiver",
-  "appStorage": "/home/you/hypernotification-data/app-receiver"
+  "storage": "/home/you/.local/share/hypernotify-helper/receiver",
+  "appStorage": "/home/you/hypernotify-data/app-receiver"
 }
 ```
 
@@ -374,14 +374,14 @@ DHT; normal runs use the public Hyperswarm DHT.
 - On Windows, read-only inspection before/after cleanup:
 
 ```powershell
-Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'HypernotificationHelper'
-Get-ItemProperty 'HKCU:\Software\Classes\AppUserModelId\Hypernotification.Helper.my-app'
+Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'HyperNotifyHelper'
+Get-ItemProperty 'HKCU:\Software\Classes\AppUserModelId\HyperNotify.Helper.my-app'
 ```
 
-- On macOS, inspect with `launchctl print "gui/$(id -u)/hypernotification-helper"` (or the per-app
-  label) and `~/Library/LaunchAgents/hypernotification-helper*.plist`.
-- On Linux, inspect with `systemctl --user status hypernotification-helper` (or the per-app unit) and
-  `~/.config/systemd/user/hypernotification-helper*.service`.
+- On macOS, inspect with `launchctl print "gui/$(id -u)/hypernotify-helper"` (or the per-app
+  label) and `~/Library/LaunchAgents/hypernotify-helper*.plist`.
+- On Linux, inspect with `systemctl --user status hypernotify-helper` (or the per-app unit) and
+  `~/.config/systemd/user/hypernotify-helper*.service`.
 
 ## Verification matrix
 

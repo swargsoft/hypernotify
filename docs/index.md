@@ -1,6 +1,6 @@
-# hypernotification Documentation
+# hypernotify Documentation
 
-`hypernotification` is a CommonJS package for peer-to-peer notifications over Hyperswarm,
+`hypernotify` is a CommonJS package for peer-to-peer notifications over Hyperswarm,
 Corestore, and Hypercore. This directory contains the maintained guides. The root
 [README](../README.md) has a short overview and quick start.
 
@@ -33,11 +33,11 @@ Corestore, and Hypercore. This directory contains the maintained guides. The roo
 
 ## Quick facts
 
-- **Package name/version:** `hypernotification` `0.1.0`
+- **Package name/version:** `hypernotify` `0.1.0`
 - **License:** MIT
 - **Runtime:** Node.js 20+, CommonJS; core also targets Bare; helper is Node-only
 - **Platforms:** core Node/Bare is cross-platform; helper supports `linux`, `win32`, `darwin`
-- **Exports:** `.` → `index.js`; `./helper` → `helper/index.js`; bin `hypernotification-helper` →
+- **Exports:** `.` → `index.js`; `./helper` → `helper/index.js`; bin `hypernotify-helper` →
   `./helper/cli.js`
 - **Scripts:** `npm test` only; no build or lint script
 - **Repository:** <https://github.com/swargsoft/hypernotify>

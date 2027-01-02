@@ -1,7 +1,7 @@
 const test = require('brittle')
 const { createTestnet, waitForEvent } = require('./helpers/testnet')
 const { makeTempDir, removeDir } = require('./helpers/temp')
-const Hypernotification = require('..')
+const HyperNotify = require('..')
 
 test('send-receive: live send and receive full v1 notifications', async function (t) {
   const net = await createTestnet()
@@ -9,7 +9,7 @@ test('send-receive: live send and receive full v1 notifications', async function
   const senderDir = dir + '/sender'
   const receiverDir = dir + '/receiver'
 
-  const sender = new Hypernotification(senderDir, { dht: net.createNode() })
+  const sender = new HyperNotify(senderDir, { dht: net.createNode() })
   let receiver
 
   try {
@@ -17,7 +17,7 @@ test('send-receive: live send and receive full v1 notifications', async function
     t.is(sender.key.length, 64)
     t.ok(/^[0-9a-f]{64}$/.test(sender.key))
 
-    receiver = new Hypernotification(receiverDir, {
+    receiver = new HyperNotify(receiverDir, {
       key: sender.key,
       dht: net.createNode()
     })
@@ -80,13 +80,13 @@ test('send-receive: reopening sender storage preserves key and history', async f
   const dir = await makeTempDir()
 
   try {
-    const sender1 = new Hypernotification(dir + '/sender', { dht: net.createNode() })
+    const sender1 = new HyperNotify(dir + '/sender', { dht: net.createNode() })
     await sender1.ready()
     const key = sender1.key
     const sent = await sender1.send({ type: 'note', title: 'Persisted' })
     await sender1.close()
 
-    const sender2 = new Hypernotification(dir + '/sender', { dht: net.createNode() })
+    const sender2 = new HyperNotify(dir + '/sender', { dht: net.createNode() })
     await sender2.ready()
     t.is(sender2.key, key)
     const next = await sender2.send({ type: 'note', title: 'Second' })

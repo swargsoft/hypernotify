@@ -1,4 +1,4 @@
-// hello-pear-electron main process with a Hypernotification desktop popup.
+// hello-pear-electron main process with a HyperNotify desktop popup.
 // This is the official hello-pear-electron electron/main.js shape with the
 // marked additions that detect worker notification messages and show an
 // Electron desktop Notification. Copy it into your template to use it.
@@ -39,7 +39,7 @@ ipcMain.on('pkg', (evt) => {
   evt.returnValue = pkg
 })
 
-// Hypernotification example addition: show a native desktop popup whenever the
+// HyperNotify example addition: show a native desktop popup whenever the
 // Bare worker forwards a notification.
 function showDesktopNotification (notification) {
   if (!Notification.isSupported()) return
@@ -140,7 +140,7 @@ function getWorker (specifier) {
     sendToAll('pear:worker:ipc:' + specifier, data)
   }
   function onWorkerBareIPC (data) {
-    // Hypernotification example addition: inspect JSON worker messages and
+    // HyperNotify example addition: inspect JSON worker messages and
     // display desktop popups, then forward the original bytes to the renderer.
     try {
       const message = JSON.parse(data.toString())

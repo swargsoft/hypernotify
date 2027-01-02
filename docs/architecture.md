@@ -1,6 +1,6 @@
 # Architecture
 
-This page describes how `hypernotification` is put together and where its behavior lives. For
+This page describes how `hypernotify` is put together and where its behavior lives. For
 exact API rules see the [API Reference](api-reference.md); for platform behavior see the
 [Helper Guide](helper-guide.md).
 
@@ -34,33 +34,33 @@ Append to sender Hypercore  <--- Hyperswarm discovery/replication --->
               list()/unreadCount()/markAsRead() (local read ledger)
 
 Separate desktop helper process (optional):
-  own Hypernotification receiver + own storage
+  own HyperNotify receiver + own storage
       -> platform notifier (notify-send / PowerShell WinRT toast / osascript)
 ```
 
 ## Core modules
 
-The public core entry is `index.js`, which exports the class from `src/hypernotification.js`.
+The public core entry is `index.js`, which exports the class from `src/hypernotify.js`.
 The core is CommonJS and deliberately does not import helper code or Node-only `node:*`
 built-ins, so it can also run in Bare.
 
 | File | Responsibility |
 | --- | --- |
-| `index.js` | CommonJS package entry; re-exports `Hypernotification` |
+| `index.js` | CommonJS package entry; re-exports `HyperNotify` |
 | `src/constants.js` | Frozen format version, core names, size limits, priorities, list limits |
-| `src/errors.js` | `HypernotificationError` class and `createError(code, message, cause)` helper |
+| `src/errors.js` | `HyperNotifyError` class and `createError(code, message, cause)` helper |
 | `src/format.js` | Key/type/notification validation, JSON encoding, block decoding, ID formatting |
 | `src/state.js` | Delivery-cursor and read-state ledger record encoding/decoding |
-| `src/hypernotification.js` | Instance lifecycle, Corestore/Hypercore/Hyperswarm wiring, send queue, receive loop, events and public methods |
+| `src/hypernotify.js` | Instance lifecycle, Corestore/Hypercore/Hyperswarm wiring, send queue, receive loop, events and public methods |
 
 ### Core storage and data model
 
 A sender opens a Corestore at the supplied `storage` path (or Corestore-compatible object) and
-uses one named Hypercore, `hypernotification`. A receiver opens the sender's core by public key
+uses one named Hypercore, `hypernotify`. A receiver opens the sender's core by public key
 read-only and creates two local named cores derived from that key:
 
-- delivery ledger: `hypernotification-delivery-<key-hex>`
-- read-state ledger: `hypernotification-read-<key-hex>`
+- delivery ledger: `hypernotify-delivery-<key-hex>`
+- read-state ledger: `hypernotify-read-<key-hex>`
 
 Each notification is one UTF-8 JSON block with exactly the v1 fields `v`, `id`, `time`, `type`,
 `title`, `body`, `data`, and `priority`. `id` is `<sender-public-key-hex>:<block-index>` and
@@ -103,7 +103,7 @@ store notification data in the cloud.
   delivery record for an emitted notification, and releases resources. Public methods reject
   `CLOSED` after close begins.
 
-Errors are operational `HypernotificationError` values with stable `.code`; malformed remote data
+Errors are operational `HyperNotifyError` values with stable `.code`; malformed remote data
 is isolated as warnings rather than rejecting the receiver loop. See
 [Core error and warning codes](api-reference.md#core-error-and-warning-codes).
 
@@ -146,7 +146,7 @@ App / CLI
    helper/daemon.js --config <config.json>
           |
           v
-   Hypernotification receiver (helper-owned storage, key/types from config)
+   HyperNotify receiver (helper-owned storage, key/types from config)
           |
           notification event --> platform notifier --> native desktop popup
           warning event      --> log only; daemon keeps running
@@ -190,7 +190,7 @@ documented in the [Helper Guide](helper-guide.md) and
   a `warning` and cannot be listed, counted, or marked read. Corrupted local ledgers fail
   `ready()` instead of silently replaying or skipping history.
 - Helper validation restricts app IDs/names, requires valid PNG icons, and rejects overlapping
-  helper/app storage. `HYPERNOTIFICATION_HELPER_HOME` redirects helper files for testing, but does
+  helper/app storage. `HYPERNOTIFY_HELPER_HOME` redirects helper files for testing, but does
   not isolate real per-user startup/service/registry side effects.
 
 Current real-environment verification is summarized in the

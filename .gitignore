@@ -1,5 +1,3 @@
 node_modules/
-hypernotification-data/
-*.log
 .DS_Store
-opencode.json
+hypernotify-data/

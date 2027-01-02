@@ -14,7 +14,7 @@ const {
 } = require('./identity')
 const { validateDaemonEnv } = require('./runtime')
 
-const SERVICE_NAME = 'hypernotification-helper'
+const SERVICE_NAME = 'hypernotify-helper'
 const UNIT_NAME = SERVICE_NAME + '.service'
 const DEFAULT_DAEMON_PATH = path.resolve(__dirname, 'daemon.js')
 const INSTALL_FIELDS = new Set(['key', 'types', 'appStorage', 'appId', 'appName', 'icon'])
@@ -27,8 +27,8 @@ function resolveHelperPaths (options = {}) {
   let configHome
   let dataHome
 
-  if (env.HYPERNOTIFICATION_HELPER_HOME) {
-    home = path.resolve(env.HYPERNOTIFICATION_HELPER_HOME)
+  if (env.HYPERNOTIFY_HELPER_HOME) {
+    home = path.resolve(env.HYPERNOTIFY_HELPER_HOME)
     configHome = path.join(home, '.config')
     dataHome = path.join(home, '.local', 'share')
   } else {
@@ -106,7 +106,7 @@ function buildServiceUnit (options = {}) {
 
   const lines = [
     '[Unit]',
-    'Description=Hypernotification background helper',
+    'Description=HyperNotify background helper',
     '',
     '[Service]',
     'Type=simple'

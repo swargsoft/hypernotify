@@ -9,7 +9,7 @@ const {
   validateHelperConfig
 } = require('../helper/config')
 const { startHelper } = require('../helper/daemon')
-const Hypernotification = require('..')
+const HyperNotify = require('..')
 const { createTestnet, waitFor } = require('./helpers/testnet')
 const { makeTempDir, removeDir } = require('./helpers/temp')
 
@@ -38,7 +38,7 @@ test('helper-platform: selects Linux, Windows and macOS adapters automatically a
   for (const platform of ['linux', 'win32', 'darwin']) {
     const adapter = getPlatformAdapter(platform)
     t.is(adapter.platform, platform)
-    t.is(adapter.serviceName, 'hypernotification-helper')
+    t.is(adapter.serviceName, 'hypernotify-helper')
     for (const name of ['resolveHelperPaths', 'createNotifier', 'installHelper', 'stopHelper', 'getHelperStatus', 'uninstallHelper']) {
       t.is(typeof adapter[name], 'function', platform + ' adapter exposes ' + name)
     }
@@ -54,7 +54,7 @@ test('helper-platform: shared config validates Windows drive, UNC, separator and
     v: 1,
     key: KEY.toUpperCase(),
     types: ['message', 'message', 'build.finished'],
-    storage: 'C:\\Users\\Alice\\AppData\\Local\\hypernotification-helper\\receiver',
+    storage: 'C:\\Users\\Alice\\AppData\\Local\\hypernotify-helper\\receiver',
     appStorage: 'D:\\Apps\\Peer Lab\\receiver'
   }, { platform: 'win32' })
 
@@ -62,7 +62,7 @@ test('helper-platform: shared config validates Windows drive, UNC, separator and
     v: 1,
     key: KEY,
     types: ['message', 'build.finished'],
-    storage: 'C:\\Users\\Alice\\AppData\\Local\\hypernotification-helper\\receiver',
+    storage: 'C:\\Users\\Alice\\AppData\\Local\\hypernotify-helper\\receiver',
     appStorage: 'D:\\Apps\\Peer Lab\\receiver'
   })
 
@@ -84,11 +84,11 @@ test('helper-platform: shared config validates Windows drive, UNC, separator and
   }
 
   const conflicts = [
-    ['C:\\Data\\Hypernotification', 'c:/data/hypernotification'],
-    ['C:\\Data\\Hypernotification\\', 'c:\\data\\hypernotification'],
-    ['C:\\Data\\Hypernotification', 'C:\\Data\\Hypernotification\\nested'],
-    ['C:\\Data\\Hypernotification\\nested', 'C:\\Data\\Hypernotification'],
-    ['C:\\Data\\Hypernotification\\..\\Shared', 'C:\\Data\\Shared'],
+    ['C:\\Data\\HyperNotify', 'c:/data/hypernotify'],
+    ['C:\\Data\\HyperNotify\\', 'c:\\data\\hypernotify'],
+    ['C:\\Data\\HyperNotify', 'C:\\Data\\HyperNotify\\nested'],
+    ['C:\\Data\\HyperNotify\\nested', 'C:\\Data\\HyperNotify'],
+    ['C:\\Data\\HyperNotify\\..\\Shared', 'C:\\Data\\Shared'],
     ['\\\\server\\share\\helper', '\\\\SERVER\\SHARE\\HELPER\\nested'],
     ['\\\\server\\share\\helper\\nested', '\\\\server\\SHARE\\helper']
   ]
@@ -106,24 +106,24 @@ test('helper-platform: shared config validates Windows drive, UNC, separator and
   const distinct = validateHelperConfig({
     v: 1,
     key: KEY,
-    storage: 'C:\\Data\\Hypernotification',
-    appStorage: 'D:\\Data\\Hypernotification'
+    storage: 'C:\\Data\\HyperNotify',
+    appStorage: 'D:\\Data\\HyperNotify'
   }, { platform: 'win32' })
-  t.is(distinct.storage, 'C:\\Data\\Hypernotification')
+  t.is(distinct.storage, 'C:\\Data\\HyperNotify')
 
   const prefix = validateHelperConfig({
     v: 1,
     key: KEY,
-    storage: 'C:\\Data\\Hypernotification-helper',
-    appStorage: 'C:\\Data\\Hypernotification'
+    storage: 'C:\\Data\\HyperNotify-helper',
+    appStorage: 'C:\\Data\\HyperNotify'
   }, { platform: 'win32' })
-  t.is(prefix.storage, 'C:\\Data\\Hypernotification-helper')
+  t.is(prefix.storage, 'C:\\Data\\HyperNotify-helper')
 })
 
 test('helper-platform: daemon uses the selected platform adapter notifier by default', async function (t) {
   const net = await createTestnet()
-  const dir = await makeTempDir('hypernotification-platform-daemon-')
-  const sender = new Hypernotification(path.join(dir, 'sender'), { dht: net.createNode() })
+  const dir = await makeTempDir('hypernotify-platform-daemon-')
+  const sender = new HyperNotify(path.join(dir, 'sender'), { dht: net.createNode() })
   let helper = null
 
   try {

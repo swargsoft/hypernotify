@@ -1,5 +1,5 @@
 const test = require('brittle')
-const Hypernotification = require('..')
+const HyperNotify = require('..')
 const { createTestnet, waitFor } = require('./helpers/testnet')
 const { makeTempDir, removeDir } = require('./helpers/temp')
 
@@ -10,7 +10,7 @@ test('restart: sender key/history survive, receiver no replay, read state persis
   let receiver = null
 
   try {
-    sender = new Hypernotification(dir + '/sender', { dht: net.createNode() })
+    sender = new HyperNotify(dir + '/sender', { dht: net.createNode() })
     await sender.ready()
     await sender.listen()
     const key = sender.key
@@ -18,7 +18,7 @@ test('restart: sender key/history survive, receiver no replay, read state persis
     const n0 = await sender.send({ type: 'note', title: 'n0' })
     const n1 = await sender.send({ type: 'note', title: 'n1' })
 
-    receiver = new Hypernotification(dir + '/receiver', {
+    receiver = new HyperNotify(dir + '/receiver', {
       key,
       dht: net.createNode()
     })
@@ -34,13 +34,13 @@ test('restart: sender key/history survive, receiver no replay, read state persis
     receiver = null
 
     await sender.close()
-    sender = new Hypernotification(dir + '/sender', { dht: net.createNode() })
+    sender = new HyperNotify(dir + '/sender', { dht: net.createNode() })
     await sender.ready()
     t.is(sender.key, key)
     await sender.listen()
     const n2 = await sender.send({ type: 'note', title: 'n2' })
 
-    receiver = new Hypernotification(dir + '/receiver', {
+    receiver = new HyperNotify(dir + '/receiver', {
       key,
       dht: net.createNode()
     })
@@ -66,7 +66,7 @@ test('restart: sender key/history survive, receiver no replay, read state persis
 test('restart: close from notification handler persists delivery and read state', async function (t) {
   const net = await createTestnet()
   const dir = await makeTempDir()
-  const sender = new Hypernotification(dir + '/sender', { dht: net.createNode() })
+  const sender = new HyperNotify(dir + '/sender', { dht: net.createNode() })
   let receiver = null
 
   try {
@@ -75,7 +75,7 @@ test('restart: close from notification handler persists delivery and read state'
     const n0 = await sender.send({ type: 'note', title: 'First' })
     const n1 = await sender.send({ type: 'note', title: 'Second' })
 
-    receiver = new Hypernotification(dir + '/receiver', {
+    receiver = new HyperNotify(dir + '/receiver', {
       key: sender.key,
       dht: net.createNode()
     })
@@ -100,7 +100,7 @@ test('restart: close from notification handler persists delivery and read state'
     t.is(received.length, 1)
     t.is(received[0].id, n0.id)
 
-    receiver = new Hypernotification(dir + '/receiver', {
+    receiver = new HyperNotify(dir + '/receiver', {
       key: sender.key,
       dht: net.createNode()
     })

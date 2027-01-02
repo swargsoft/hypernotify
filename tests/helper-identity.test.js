@@ -16,7 +16,7 @@ const KEY = 'a'.repeat(64)
 const KEY2 = 'b'.repeat(64)
 const PNG = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  Buffer.from('hypernotification-test-png', 'utf8')
+  Buffer.from('hypernotify-test-png', 'utf8')
 ])
 const POSIX = { platform: 'linux', pathApi: path.posix }
 
@@ -175,14 +175,14 @@ function fakeWinRunner (state, options = {}) {
 
 function makeWinPaths (dir, appId) {
   return win32.resolveHelperPaths({
-    env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+    env: { HYPERNOTIFY_HELPER_HOME: dir },
     pathApi: path,
     appId
   })
 }
 
 test('helper-identity: config validates optional identity fields and rejects invalid values', async function (t) {
-  const dir = await makeTempDir('hypernotification-identity-config-')
+  const dir = await makeTempDir('hypernotify-identity-config-')
   try {
     const icon = await writePng(path.join(dir, 'app-icon.png'))
     const valid = validateHelperConfig({
@@ -343,29 +343,29 @@ test('helper-identity: Windows paths isolate named apps and keep legacy paths un
       LOCALAPPDATA: 'C:\\Users\\Alice\\AppData\\Local'
     }
   })
-  t.is(legacy.configPath, 'C:\\Users\\Alice\\AppData\\Roaming\\hypernotification-helper\\config.json')
-  t.is(legacy.storage, 'C:\\Users\\Alice\\AppData\\Local\\hypernotification-helper\\receiver')
-  t.is(legacy.pidPath, 'C:\\Users\\Alice\\AppData\\Local\\hypernotification-helper\\helper.pid')
-  t.is(legacy.startupValueName, 'HypernotificationHelper')
-  t.is(legacy.startupPath, 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\HypernotificationHelper')
+  t.is(legacy.configPath, 'C:\\Users\\Alice\\AppData\\Roaming\\hypernotify-helper\\config.json')
+  t.is(legacy.storage, 'C:\\Users\\Alice\\AppData\\Local\\hypernotify-helper\\receiver')
+  t.is(legacy.pidPath, 'C:\\Users\\Alice\\AppData\\Local\\hypernotify-helper\\helper.pid')
+  t.is(legacy.startupValueName, 'HyperNotifyHelper')
+  t.is(legacy.startupPath, 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\HyperNotifyHelper')
 
   const a = win32.resolveHelperPaths({
-    env: { HYPERNOTIFICATION_HELPER_HOME: 'D:\\home' },
+    env: { HYPERNOTIFY_HELPER_HOME: 'D:\\home' },
     pathApi: path.win32,
     appId: 'app-a'
   })
   const b = win32.resolveHelperPaths({
-    env: { HYPERNOTIFICATION_HELPER_HOME: 'D:\\home' },
+    env: { HYPERNOTIFY_HELPER_HOME: 'D:\\home' },
     pathApi: path.win32,
     appId: 'app-b'
   })
-  t.is(a.configPath, path.win32.join('D:\\home', 'AppData', 'Roaming', 'hypernotification-helper', 'apps', 'app-a', 'config.json'))
-  t.is(a.storage, path.win32.join('D:\\home', 'AppData', 'Local', 'hypernotification-helper', 'apps', 'app-a', 'receiver'))
-  t.is(a.pidPath, path.win32.join('D:\\home', 'AppData', 'Local', 'hypernotification-helper', 'apps', 'app-a', 'helper.pid'))
-  t.is(a.startupValueName, 'HypernotificationHelper-app-a')
-  t.is(a.startupPath, win32.RUN_KEY + '\\HypernotificationHelper-app-a')
-  t.is(a.aumid, 'Hypernotification.Helper.app-a')
-  t.is(a.identityRegistryKey, win32.APP_USER_MODEL_ID_REGISTRY_ROOT + '\\Hypernotification.Helper.app-a')
+  t.is(a.configPath, path.win32.join('D:\\home', 'AppData', 'Roaming', 'hypernotify-helper', 'apps', 'app-a', 'config.json'))
+  t.is(a.storage, path.win32.join('D:\\home', 'AppData', 'Local', 'hypernotify-helper', 'apps', 'app-a', 'receiver'))
+  t.is(a.pidPath, path.win32.join('D:\\home', 'AppData', 'Local', 'hypernotify-helper', 'apps', 'app-a', 'helper.pid'))
+  t.is(a.startupValueName, 'HyperNotifyHelper-app-a')
+  t.is(a.startupPath, win32.RUN_KEY + '\\HyperNotifyHelper-app-a')
+  t.is(a.aumid, 'HyperNotify.Helper.app-a')
+  t.is(a.identityRegistryKey, win32.APP_USER_MODEL_ID_REGISTRY_ROOT + '\\HyperNotify.Helper.app-a')
   t.not(a.configPath, b.configPath)
   t.not(a.storage, b.storage)
   t.not(a.pidPath, b.pidPath)
@@ -383,7 +383,7 @@ test('helper-identity: Windows installs two named apps with isolated files, star
   const iconA = await writePng(path.join(dir, 'icon-a.png'))
   const iconB = await writePng(path.join(dir, 'icon-b.png'))
   const options = {
-    env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+    env: { HYPERNOTIFY_HELPER_HOME: dir },
     pathApi: path,
     runCommand: runner.run,
     spawn: spawner.spawn,
@@ -409,11 +409,11 @@ test('helper-identity: Windows installs two named apps with isolated files, star
 
     t.is(resultA.appId, 'app-a')
     t.is(resultB.appId, 'app-b')
-    t.is(resultA.startupPath, win32.RUN_KEY + '\\HypernotificationHelper-app-a')
-    t.is(resultB.startupPath, win32.RUN_KEY + '\\HypernotificationHelper-app-b')
-    t.is(state.run.has('HypernotificationHelper-app-a'), true)
-    t.is(state.run.has('HypernotificationHelper-app-b'), true)
-    t.is(state.run.has('HypernotificationHelper'), false, 'legacy startup value untouched')
+    t.is(resultA.startupPath, win32.RUN_KEY + '\\HyperNotifyHelper-app-a')
+    t.is(resultB.startupPath, win32.RUN_KEY + '\\HyperNotifyHelper-app-b')
+    t.is(state.run.has('HyperNotifyHelper-app-a'), true)
+    t.is(state.run.has('HyperNotifyHelper-app-b'), true)
+    t.is(state.run.has('HyperNotifyHelper'), false, 'legacy startup value untouched')
 
     const configA = JSON.parse(await fs.readFile(pathsA.configPath, 'utf8'))
     const configB = JSON.parse(await fs.readFile(pathsB.configPath, 'utf8'))
@@ -446,7 +446,7 @@ test('helper-identity: Windows installs two named apps with isolated files, star
     for (const call of runner.calls) {
       t.is(call.command === 'reg.exe' || call.command === 'taskkill.exe', true)
     }
-    const addRunA = runner.calls.find((c) => c.command === 'reg.exe' && c.args[0] === 'add' && c.args[1] === win32.RUN_KEY && c.args[3] === 'HypernotificationHelper-app-a')
+    const addRunA = runner.calls.find((c) => c.command === 'reg.exe' && c.args[0] === 'add' && c.args[1] === win32.RUN_KEY && c.args[3] === 'HyperNotifyHelper-app-a')
     t.ok(addRunA, 'app-a Run value was added')
     t.ok(addRunA.args[7].includes(pathsA.configPath))
     t.is(spawner.calls.length, 2)
@@ -468,7 +468,7 @@ test('helper-identity: Windows named app without branding uses isolated fallback
   const pathsA = makeWinPaths(dir, 'app-a')
   const pathsB = makeWinPaths(dir, 'app-b')
   const options = {
-    env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+    env: { HYPERNOTIFY_HELPER_HOME: dir },
     pathApi: path,
     runCommand: runner.run,
     spawn: spawner.spawn,
@@ -525,7 +525,7 @@ test('helper-identity: Windows validates icon files and rejects bad identity bef
   const runner = fakeWinRunner(state)
   const spawner = fakeSpawn(4242)
   const options = {
-    env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+    env: { HYPERNOTIFY_HELPER_HOME: dir },
     pathApi: path,
     runCommand: runner.run,
     spawn: spawner.spawn
@@ -591,14 +591,14 @@ test('helper-identity: Windows identity write or readback failure rolls back and
         appName: 'App A',
         icon
       }, {
-        env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+        env: { HYPERNOTIFY_HELPER_HOME: dir },
         pathApi: path,
         runCommand: runner.run,
         spawn: spawner.spawn
       }).then(() => null, (err) => err)
       t.is(error && error.code, 'POPUP_IDENTITY_FAILED', mode)
       t.is(spawner.calls.length, 0, mode + ' does not start daemon')
-      t.is(state.run.has('HypernotificationHelper-app-a'), false, mode + ' no startup value')
+      t.is(state.run.has('HyperNotifyHelper-app-a'), false, mode + ' no startup value')
       t.is(await exists(paths.configPath), false, mode + ' no config')
       t.is(await exists(paths.iconPath), false, mode + ' copied icon rolled back')
       t.is(state.identity.has(paths.identityRegistryKey), false, mode + ' no identity key')
@@ -618,7 +618,7 @@ test('helper-identity: Windows stop/status/uninstall with app-id affect only tha
   const pathsB = makeWinPaths(dir, 'app-b')
   const pathsLegacy = makeWinPaths(dir)
   const base = {
-    env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+    env: { HYPERNOTIFY_HELPER_HOME: dir },
     pathApi: path,
     runCommand: runner.run,
     spawn: spawner.spawn,
@@ -639,22 +639,22 @@ test('helper-identity: Windows stop/status/uninstall with app-id affect only tha
     t.is(statusA.appId, 'app-a')
     t.is(statusA.appName, 'App A')
     t.is(statusA.identity, 'custom')
-    t.is(statusA.startupPath, win32.RUN_KEY + '\\HypernotificationHelper-app-a')
+    t.is(statusA.startupPath, win32.RUN_KEY + '\\HyperNotifyHelper-app-a')
 
     const stoppedA = await win32.stopHelper({ ...base, appId: 'app-a' })
     t.is(stoppedA.stopped, true)
-    t.is(state.run.has('HypernotificationHelper-app-a'), true, 'stop preserves startup value')
-    t.is(state.run.has('HypernotificationHelper-app-b'), true)
-    t.is(state.run.has('HypernotificationHelper'), true)
+    t.is(state.run.has('HyperNotifyHelper-app-a'), true, 'stop preserves startup value')
+    t.is(state.run.has('HyperNotifyHelper-app-b'), true)
+    t.is(state.run.has('HyperNotifyHelper'), true)
     t.is(await exists(pathsA.pidPath), false)
     t.is(await exists(pathsB.pidPath), true)
     t.is(await exists(pathsLegacy.pidPath), true)
 
     const uninstalledA = await win32.uninstallHelper({ ...base, appId: 'app-a' })
     t.is(uninstalledA.appId, 'app-a')
-    t.is(state.run.has('HypernotificationHelper-app-a'), false)
-    t.is(state.run.has('HypernotificationHelper-app-b'), true)
-    t.is(state.run.has('HypernotificationHelper'), true)
+    t.is(state.run.has('HyperNotifyHelper-app-a'), false)
+    t.is(state.run.has('HyperNotifyHelper-app-b'), true)
+    t.is(state.run.has('HyperNotifyHelper'), true)
     t.is(state.identity.has(pathsA.identityRegistryKey), false)
     t.is(state.identity.has(pathsA.identityRegistryKey + '-other'), true, 'unrelated identity key preserved')
     t.is(state.identity.has(pathsB.identityRegistryKey), true)
@@ -678,8 +678,8 @@ test('helper-identity: Windows stop/status/uninstall with app-id affect only tha
 
 test('helper-identity: Windows notifier uses custom AUMID env and falls back to built-in PowerShell AUMID on failure', async function (t) {
   t.is(typeof win32.APP_USER_MODEL_ID_REGISTRY_ROOT, 'string')
-  t.is(win32.POPUP_ENV_KEYS.APP_USER_MODEL_ID, 'HYPERNOTIFICATION_POPUP_APP_USER_MODEL_ID')
-  t.is(win32.POPUP_ENV_KEYS.REQUIRE_IDENTITY, 'HYPERNOTIFICATION_POPUP_REQUIRE_IDENTITY')
+  t.is(win32.POPUP_ENV_KEYS.APP_USER_MODEL_ID, 'HYPERNOTIFY_POPUP_APP_USER_MODEL_ID')
+  t.is(win32.POPUP_ENV_KEYS.REQUIRE_IDENTITY, 'HYPERNOTIFY_POPUP_REQUIRE_IDENTITY')
 
   const calls = []
   const spawn = (command, args, options) => {
@@ -700,21 +700,21 @@ test('helper-identity: Windows notifier uses custom AUMID env and falls back to 
     appName: 'Build App',
     icon: 'C:\\data\\icon.png'
   })
-  t.ok((logger.logs.info[0] || []).join(' ').includes('Hypernotification.Helper.build-app'))
+  t.ok((logger.logs.info[0] || []).join(' ').includes('HyperNotify.Helper.build-app'))
   t.ok((logger.logs.info[0] || []).join(' ').includes('build-app'))
   await custom.notify({ type: 'note', title: 'T', body: 'B', priority: 'normal' })
   t.is(calls.length, 1)
-  t.is(calls[0].options.env.HYPERNOTIFICATION_POPUP_APP_USER_MODEL_ID, 'Hypernotification.Helper.build-app')
-  t.is(calls[0].options.env.HYPERNOTIFICATION_POPUP_REQUIRE_IDENTITY, '1')
-  t.is(calls[0].options.env.HYPERNOTIFICATION_POPUP_TITLE, 'T')
-  t.is(calls[0].options.env.HYPERNOTIFICATION_POPUP_BODY, 'B')
+  t.is(calls[0].options.env.HYPERNOTIFY_POPUP_APP_USER_MODEL_ID, 'HyperNotify.Helper.build-app')
+  t.is(calls[0].options.env.HYPERNOTIFY_POPUP_REQUIRE_IDENTITY, '1')
+  t.is(calls[0].options.env.HYPERNOTIFY_POPUP_TITLE, 'T')
+  t.is(calls[0].options.env.HYPERNOTIFY_POPUP_BODY, 'B')
 
   const env = win32.buildPopupEnv({ title: 'T', body: 'B' }, {
-    appUserModelId: 'Hypernotification.Helper.build-app',
+    appUserModelId: 'HyperNotify.Helper.build-app',
     requireIdentity: true
   })
-  t.is(env.HYPERNOTIFICATION_POPUP_APP_USER_MODEL_ID, 'Hypernotification.Helper.build-app')
-  t.is(env.HYPERNOTIFICATION_POPUP_REQUIRE_IDENTITY, '1')
+  t.is(env.HYPERNOTIFY_POPUP_APP_USER_MODEL_ID, 'HyperNotify.Helper.build-app')
+  t.is(env.HYPERNOTIFY_POPUP_REQUIRE_IDENTITY, '1')
 
   for (const mode of ['exit', 'error', 'stderr']) {
     const attempts = []
@@ -748,9 +748,9 @@ test('helper-identity: Windows notifier uses custom AUMID env and falls back to 
     })
     await fallbackNotifier.notify({ type: 'note', title: 'T', body: 'B', priority: 'normal' })
     t.is(attempts.length, 2, mode + ' retried once')
-    t.is(attempts[0].options.env.HYPERNOTIFICATION_POPUP_APP_USER_MODEL_ID, 'Hypernotification.Helper.build-app')
-    t.is(Object.prototype.hasOwnProperty.call(attempts[1].options.env, 'HYPERNOTIFICATION_POPUP_APP_USER_MODEL_ID'), false)
-    t.is(Object.prototype.hasOwnProperty.call(attempts[1].options.env, 'HYPERNOTIFICATION_POPUP_REQUIRE_IDENTITY'), false)
+    t.is(attempts[0].options.env.HYPERNOTIFY_POPUP_APP_USER_MODEL_ID, 'HyperNotify.Helper.build-app')
+    t.is(Object.prototype.hasOwnProperty.call(attempts[1].options.env, 'HYPERNOTIFY_POPUP_APP_USER_MODEL_ID'), false)
+    t.is(Object.prototype.hasOwnProperty.call(attempts[1].options.env, 'HYPERNOTIFY_POPUP_REQUIRE_IDENTITY'), false)
     t.ok(fallbackLogger.logs.warn.some((entry) => entry.join(' ').includes('POPUP_IDENTITY_FALLBACK')), mode + ' fallback warning logged')
   }
 
@@ -773,8 +773,8 @@ test('helper-identity: Windows notifier uses custom AUMID env and falls back to 
   t.is(await expectCode(failing.notify({ type: 'note', title: 'T', body: 'B' }), 'NOTIFY_FAILED'), null)
 
   const script = await fs.readFile(path.resolve(__dirname, '../helper/platform/win32-notify.ps1'), 'utf8')
-  t.ok(script.includes('HYPERNOTIFICATION_POPUP_APP_USER_MODEL_ID'))
-  t.ok(script.includes('HYPERNOTIFICATION_POPUP_REQUIRE_IDENTITY'))
+  t.ok(script.includes('HYPERNOTIFY_POPUP_APP_USER_MODEL_ID'))
+  t.ok(script.includes('HYPERNOTIFY_POPUP_REQUIRE_IDENTITY'))
   t.ok(script.includes('Software\\Classes\\AppUserModelId'))
   t.ok(script.includes('DisplayName'))
   t.ok(script.includes('IconUri'))
@@ -786,19 +786,19 @@ test('helper-identity: Windows notifier uses custom AUMID env and falls back to 
 })
 
 test('helper-identity: Linux resolves isolated app paths/units, installs two apps, copies icon and cleans one app only', async function (t) {
-  const dir = await makeTempDir('hypernotification-identity-linux-')
-  const env = { HYPERNOTIFICATION_HELPER_HOME: dir }
+  const dir = await makeTempDir('hypernotify-identity-linux-')
+  const env = { HYPERNOTIFY_HELPER_HOME: dir }
   const icon = await writePng(path.join(dir, 'icon.png'))
   const pathsA = service.resolveHelperPaths({ env, appId: 'app-a' })
   const pathsB = service.resolveHelperPaths({ env, appId: 'app-b' })
   const legacy = service.resolveHelperPaths({ env })
 
   try {
-    t.is(pathsA.configPath, path.join(dir, '.config', 'hypernotification-helper', 'apps', 'app-a', 'config.json'))
-    t.is(pathsA.storage, path.join(dir, '.local', 'share', 'hypernotification-helper', 'apps', 'app-a', 'receiver'))
-    t.is(pathsA.unitPath, path.join(dir, '.config', 'systemd', 'user', 'hypernotification-helper-app-a.service'))
-    t.is(pathsA.unitName, 'hypernotification-helper-app-a.service')
-    t.is(pathsA.iconPath, path.join(dir, '.local', 'share', 'hypernotification-helper', 'apps', 'app-a', 'icon.png'))
+    t.is(pathsA.configPath, path.join(dir, '.config', 'hypernotify-helper', 'apps', 'app-a', 'config.json'))
+    t.is(pathsA.storage, path.join(dir, '.local', 'share', 'hypernotify-helper', 'apps', 'app-a', 'receiver'))
+    t.is(pathsA.unitPath, path.join(dir, '.config', 'systemd', 'user', 'hypernotify-helper-app-a.service'))
+    t.is(pathsA.unitName, 'hypernotify-helper-app-a.service')
+    t.is(pathsA.iconPath, path.join(dir, '.local', 'share', 'hypernotify-helper', 'apps', 'app-a', 'icon.png'))
     t.not(pathsA.configPath, pathsB.configPath)
     t.not(pathsA.storage, pathsB.storage)
     t.not(pathsA.unitPath, pathsB.unitPath)
@@ -818,8 +818,8 @@ test('helper-identity: Linux resolves isolated app paths/units, installs two app
     t.is(configB.appId, 'app-b')
     t.ok(await exists(pathsB.configPath))
     t.ok(await exists(legacy.configPath))
-    t.ok(fake.calls.some((args) => args[2] === 'hypernotification-helper-app-a.service'))
-    t.ok(fake.calls.some((args) => args[2] === 'hypernotification-helper-app-b.service'))
+    t.ok(fake.calls.some((args) => args[2] === 'hypernotify-helper-app-a.service'))
+    t.ok(fake.calls.some((args) => args[2] === 'hypernotify-helper-app-b.service'))
     t.ok(fake.calls.some((args) => args[2] === service.UNIT_NAME))
     const unitA = await fs.readFile(pathsA.unitPath, 'utf8')
     t.ok(unitA.includes(service.quoteSystemdArg(pathsA.configPath)))
@@ -917,7 +917,7 @@ test('helper-identity: CLI forwards app-id for install/stop/status/uninstall and
   const out = []
   const options = {
     platform: 'win32',
-    env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+    env: { HYPERNOTIFY_HELPER_HOME: dir },
     pathApi: path,
     runCommand: runner.run,
     spawn: spawner.spawn,
@@ -954,11 +954,11 @@ test('helper-identity: CLI forwards app-id for install/stop/status/uninstall and
 
 test('helper-identity: daemon passes config identity fields to platform notifier and keeps legacy options unchanged', async function (t) {
   const { startHelper } = require('../helper/daemon')
-  const Hypernotification = require('..')
+  const HyperNotify = require('..')
   const { createTestnet, waitFor } = require('./helpers/testnet')
   const net = await createTestnet()
-  const dir = await makeTempDir('hypernotification-identity-daemon-')
-  const sender = new Hypernotification(path.join(dir, 'sender'), { dht: net.createNode() })
+  const dir = await makeTempDir('hypernotify-identity-daemon-')
+  const sender = new HyperNotify(path.join(dir, 'sender'), { dht: net.createNode() })
   let helper = null
 
   try {
@@ -1028,7 +1028,7 @@ test('helper-identity: daemon passes config identity fields to platform notifier
 
 test('helper-identity: package exposes a runnable helper CLI bin entry', async function (t) {
   const pkg = require('../package.json')
-  t.is(pkg.bin && pkg.bin['hypernotification-helper'], './helper/cli.js')
+  t.is(pkg.bin && pkg.bin['hypernotify-helper'], './helper/cli.js')
   const source = await fs.readFile(path.resolve(__dirname, '..', 'helper', 'cli.js'), 'utf8')
   t.ok(source.startsWith('#!/usr/bin/env node\n'), 'CLI has a node shebang')
 })

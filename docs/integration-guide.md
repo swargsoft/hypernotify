@@ -1,6 +1,6 @@
 # Integration Guide
 
-`hypernotification` does not know what happens inside your application. Your app emits events and
+`hypernotify` does not know what happens inside your application. Your app emits events and
 routes them to `sender.send(...)`; receivers handle `'notification'`/`'warning'` events and decide
 whether to show a popup, add to an in-app inbox, update an unread badge, or trigger domain logic.
 
@@ -11,7 +11,7 @@ Your app event
 Your event router / notification service
     |  map to { type, title, body, data, priority }
     v
-Hypernotification sender.send(...)
+HyperNotify sender.send(...)
     |  validates, assigns id/time, appends one Hypercore block
     v
 Hyperswarm + Hypercore replication
@@ -30,8 +30,8 @@ Receiver 'notification' event
 
 ```js
 const path = require('node:path')
-const Hypernotification = require('hypernotification')
-const helper = require('hypernotification/helper')
+const HyperNotify = require('hypernotify')
+const helper = require('hypernotify/helper')
 ```
 
 Use persistent, separate storage folders for sender, receiver, and the helper:
@@ -49,7 +49,7 @@ Use persistent, separate storage folders for sender, receiver, and the helper:
 ### Sender as a service/event publisher
 
 ```js
-const sender = new Hypernotification(path.join(appDataDir, 'sender'))
+const sender = new HyperNotify(path.join(appDataDir, 'sender'))
 
 await sender.ready()
 await sender.listen()
@@ -80,7 +80,7 @@ async function publishBuildFinished (branch, ok) {
 ### Receiver routing and inbox
 
 ```js
-const receiver = new Hypernotification(path.join(appDataDir, 'receiver-main'), {
+const receiver = new HyperNotify(path.join(appDataDir, 'receiver-main'), {
   key: senderKey,
   types: ['build.finished', 'message'] // omit to receive every type
 })
@@ -125,7 +125,7 @@ independent feeds/helpers. Omitting `appId` uses the legacy single helper.
 ### Desktop helper in a Node app
 
 ```js
-const helper = require('hypernotification/helper')
+const helper = require('hypernotify/helper')
 
 // Call on app startup. Safe to repeat: unchanged options are a no-op.
 const result = await helper.enable({
@@ -148,15 +148,15 @@ console.log(status.state, status.keySummary)
   app receiver. Both may receive the same notification independently.
 - Call `helper.disable({ appId: 'my-app' })` from an uninstall/disable flow; add `purge: true` only
   if you also want to delete helper receiver storage.
-- `require('hypernotification/helper')` is Node-only and has no import side effects.
+- `require('hypernotify/helper')` is Node-only and has no import side effects.
 
 ## Frontend/browser applications
 
 The package is not a browser library:
 
-- `require('hypernotification')` is CommonJS targeting Node/Bare and uses Corestore/Hypercore/
+- `require('hypernotify')` is CommonJS targeting Node/Bare and uses Corestore/Hypercore/
   Hyperswarm, not browser APIs.
-- `require('hypernotification/helper')` uses `node:*` modules and is Node-only.
+- `require('hypernotify/helper')` uses `node:*` modules and is Node-only.
 
 Integrate a browser frontend by bridging from a Node/Electron/Bare process:
 
@@ -164,7 +164,7 @@ Integrate a browser frontend by bridging from a Node/Electron/Bare process:
    [Electron example](../examples/electron/README.md). It exposes generic worker IPC methods on
    `window.bridge`; the renderer starts the worker, sends `init`/`send`/`list`/`unreadCount`/
    `markRead` requests, and receives forwarded `notification`/`warning` messages.
-2. **Web frontend via your backend:** run the `Hypernotification` receiver in your Node backend,
+2. **Web frontend via your backend:** run the `HyperNotify` receiver in your Node backend,
    keep an in-memory or database inbox fed by `'notification'` events, and push updates to the
    browser over your own HTTP/WebSocket/SSE transport. The package does not provide an HTTP server.
 3. **Do not expose helper commands to untrusted renderers.** Call `helper.enable`/`disable` from
@@ -185,7 +185,7 @@ renderer/app.js <-> window.bridge (preload.js)
                 <-> electron/main.js <-> FramedStream(Bare.IPC) <-> workers/main.js (Bare, CommonJS)
 ```
 
-- `workers/main.js` runs in Bare, uses `require('hypernotification')`, owns the
+- `workers/main.js` runs in Bare, uses `require('hypernotify')`, owns the
   Hyperswarm/Corestore connection, forwards `'notification'`/`'warning'` as JSON messages, and
   handles `init`, `send`, `list`, `unreadCount`, and `markRead`.
 - `electron/main.js` shows a native popup with Electron's `Notification` API when a worker message
@@ -196,7 +196,7 @@ The example requires a template such as `hello-pear-electron`; follow the steps 
 
 ### Background helper while the app is closed (Electron main process)
 
-Call `require('hypernotification/helper')` from the Electron **main process** (Node), not from the
+Call `require('hypernotify/helper')` from the Electron **main process** (Node), not from the
 renderer or Bare worker. When `process.versions.electron` is present, the helper adds
 `ELECTRON_RUN_AS_NODE=1` only to the background daemon startup entry/environment, so the daemon
 uses the Electron executable as a Node runtime. The Electron app process itself is not changed.
@@ -205,13 +205,13 @@ uses the Electron executable as a Node runtime. The Electron app process itself 
 // Electron main process
 const path = require('node:path')
 const { app } = require('electron')
-const Hypernotification = require('hypernotification')
-const helper = require('hypernotification/helper')
+const HyperNotify = require('hypernotify')
+const helper = require('hypernotify/helper')
 
 let sender = null
 
 async function startNotifications () {
-  sender = new Hypernotification(path.join(app.getPath('userData'), 'sender'))
+  sender = new HyperNotify(path.join(app.getPath('userData'), 'sender'))
   await sender.ready()
   await sender.listen()
 
@@ -242,7 +242,7 @@ await helper.enable(
   { key: senderKey, appId: 'my-app', appName: 'My App' },
   {
     nodePath: '/usr/local/bin/node', // e.g. C:\Program Files\nodejs\node.exe on Windows
-    daemonPath: '/absolute/path/to/unpacked/node_modules/hypernotification/helper/daemon.js'
+    daemonPath: '/absolute/path/to/unpacked/node_modules/hypernotify/helper/daemon.js'
   }
 )
 ```
@@ -258,11 +258,11 @@ await helper.enable(
 
 ## Bare and hello-pear-electron workers
 
-The core package `require('hypernotification')` works in Bare: runtime source files are CommonJS
+The core package `require('hypernotify')` works in Bare: runtime source files are CommonJS
 and use no `node:*` built-ins. `examples/electron/workers/main.js` is a CommonJS Bare worker that
 imports the package directly and uses the same sender/receiver/read APIs as Node.
 
-`require('hypernotification/helper')` is **Node-only** and must not be loaded in Bare. Keep core
+`require('hypernotify/helper')` is **Node-only** and must not be loaded in Bare. Keep core
 networking in the Bare worker and call the helper from a Node/Electron main process if you need
 background desktop popups.
 

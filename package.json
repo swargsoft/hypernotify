@@ -1,13 +1,22 @@
 {
-  "name": "hypernotification",
+  "name": "@swargsoft/hypernotify",
   "version": "0.1.0",
-  "description": "Peer-to-peer notifications over Hyperswarm, Corestore and Hypercore",
-  "license": "MIT",
-  "author": "",
+  "description": "Peer-to-peer notifications over Hyperswarm, Corestore and Hypercore for the Pears stack.",
   "type": "commonjs",
   "main": "index.js",
+  "author": "SwargSoft",
+  "license": "MIT",
+  "keywords": [
+    "hypercore",
+    "hyperswarm",
+    "corestore",
+    "p2p",
+    "notifications",
+    "pear",
+    "holepunch"
+  ],
   "bin": {
-    "hypernotification-helper": "./helper/cli.js"
+    "hypernotify-helper": "./helper/cli.js"
   },
   "exports": {
     ".": {
@@ -22,21 +31,12 @@
     }
   },
   "files": [
-    "index.js",
     "src",
     "helper",
-    "examples",
-    "docs",
-    "README.md",
-    "USAGE.md",
-    "CHANGELOG.md"
+    "index.js",
+    "HyperNotify.js",
+    "README.md"
   ],
-  "scripts": {
-    "test": "brittle-node test/*.test.js"
-  },
-  "engines": {
-    "node": ">=20"
-  },
   "dependencies": {
     "b4a": "^1.9.1",
     "bare-events": "^2.10.3",
@@ -47,5 +47,11 @@
   "devDependencies": {
     "brittle": "^4.6.1",
     "hyperdht": "^6.37.0"
+  },
+  "scripts": {
+    "test": "brittle-node tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

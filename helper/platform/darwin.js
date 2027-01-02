@@ -16,16 +16,16 @@ const {
 } = require('../identity')
 const { validateDaemonEnv } = require('../runtime')
 
-const SERVICE_NAME = 'hypernotification-helper'
+const SERVICE_NAME = 'hypernotify-helper'
 const DEFAULT_DAEMON_PATH = path.resolve(__dirname, '..', 'daemon.js')
 const DEFAULT_LAUNCHCTL = '/bin/launchctl'
 const DEFAULT_OSASCRIPT = '/usr/bin/osascript'
 const INSTALL_FIELDS = new Set(['key', 'types', 'appStorage', 'appId', 'appName', 'icon'])
 const CONTROL_CHARS = /[\x00-\x1f\x7f]/
 const POPUP_ENV_KEYS = Object.freeze({
-  title: 'HYPERNOTIFICATION_POPUP_TITLE',
-  body: 'HYPERNOTIFICATION_POPUP_BODY',
-  subtitle: 'HYPERNOTIFICATION_POPUP_SUBTITLE'
+  title: 'HYPERNOTIFY_POPUP_TITLE',
+  body: 'HYPERNOTIFY_POPUP_BODY',
+  subtitle: 'HYPERNOTIFY_POPUP_SUBTITLE'
 })
 const NOTIFIER_ARGS = Object.freeze([
   '-e',
@@ -47,8 +47,8 @@ const NOTIFIER_ARGS = Object.freeze([
 function resolveHelperPaths (options = {}) {
   const env = options.env || process.env
   const appId = options.appId !== undefined ? validateAppId(options.appId) : undefined
-  const home = env.HYPERNOTIFICATION_HELPER_HOME
-    ? path.resolve(env.HYPERNOTIFICATION_HELPER_HOME)
+  const home = env.HYPERNOTIFY_HELPER_HOME
+    ? path.resolve(env.HYPERNOTIFY_HELPER_HOME)
     : path.resolve(env.HOME || os.homedir())
   const configHome = path.join(home, 'Library', 'Application Support')
   const dataHome = configHome
@@ -163,7 +163,7 @@ function buildLaunchAgentPlist (options = {}) {
 function popupTitle (notification) {
   const title = notification && typeof notification.title === 'string' && notification.title.length > 0
     ? notification.title
-    : 'Hypernotification'
+    : 'HyperNotify'
   return title
 }
 
@@ -202,7 +202,7 @@ function createNotifier (options = {}) {
   const identity = appName !== undefined ? { appName } : {}
 
   if (logger && typeof logger.info === 'function') {
-    let line = 'hypernotification helper macOS notifier setting: osascript=' + command
+    let line = 'hypernotify helper macOS notifier setting: osascript=' + command
     if (options.appId !== undefined) line += ' appId=' + options.appId
     if (appName !== undefined) line += ' appName=' + appName
     if (options.icon !== undefined) line += ' icon=' + options.icon
@@ -212,7 +212,7 @@ function createNotifier (options = {}) {
 
   function logLine (level, message) {
     if (logger && typeof logger[level] === 'function') {
-      logger[level]('hypernotification helper macOS notifier ' + level + ': ' + message)
+      logger[level]('hypernotify helper macOS notifier ' + level + ': ' + message)
     }
   }
 

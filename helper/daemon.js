@@ -1,6 +1,6 @@
 'use strict'
 
-const Hypernotification = require('..')
+const HyperNotify = require('..')
 const { validateHelperConfig, loadHelperConfig } = require('./config')
 const { getPlatformAdapter } = require('./platform')
 
@@ -44,7 +44,7 @@ async function startHelper (rawConfig, options = {}) {
     if (dht) instanceOptions.dht = dht
   }
 
-  const instance = new Hypernotification(config.storage, instanceOptions)
+  const instance = new HyperNotify(config.storage, instanceOptions)
   let closing = false
   let closePromise = null
   const pendingPopups = new Set()
@@ -56,7 +56,7 @@ async function startHelper (rawConfig, options = {}) {
       result = notify(notification)
     } catch (err) {
       if (typeof logger.warn === 'function') {
-        logger.warn('hypernotification helper popup failed: ' + ((err && err.message) || String(err)))
+        logger.warn('hypernotify helper popup failed: ' + ((err && err.message) || String(err)))
       }
       return
     }
@@ -64,7 +64,7 @@ async function startHelper (rawConfig, options = {}) {
     if (result && typeof result.then === 'function') {
       const pending = Promise.resolve(result).catch((err) => {
         if (typeof logger.warn === 'function') {
-          logger.warn('hypernotification helper popup failed: ' + ((err && err.message) || String(err)))
+          logger.warn('hypernotify helper popup failed: ' + ((err && err.message) || String(err)))
         }
       })
       pendingPopups.add(pending)
@@ -77,7 +77,7 @@ async function startHelper (rawConfig, options = {}) {
       const index = warning && warning.index !== undefined ? warning.index : '?'
       const code = warning && warning.code ? warning.code : 'UNKNOWN'
       const message = warning && warning.message ? warning.message : 'invalid block'
-      logger.warn('hypernotification helper skipped block ' + index + ' (' + code + '): ' + message)
+      logger.warn('hypernotify helper skipped block ' + index + ' (' + code + '): ' + message)
     }
   })
 
@@ -134,7 +134,7 @@ async function main () {
   const helper = await startHelper(config, { logger })
 
   if (typeof logger.info === 'function') {
-    logger.info('hypernotification helper listening for ' + helper.key)
+    logger.info('hypernotify helper listening for ' + helper.key)
   }
 
   let stopping = false

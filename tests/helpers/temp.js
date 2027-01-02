@@ -2,7 +2,7 @@ const fs = require('node:fs/promises')
 const os = require('node:os')
 const path = require('node:path')
 
-async function makeTempDir (prefix = 'hypernotification-test-') {
+async function makeTempDir (prefix = 'hypernotify-test-') {
   return fs.mkdtemp(path.join(os.tmpdir(), prefix))
 }
 

@@ -15,8 +15,8 @@ const {
 } = require('../identity')
 const { validateDaemonEnv, mergeEnv } = require('../runtime')
 
-const SERVICE_NAME = 'hypernotification-helper'
-const STARTUP_VALUE_NAME = 'HypernotificationHelper'
+const SERVICE_NAME = 'hypernotify-helper'
+const STARTUP_VALUE_NAME = 'HyperNotifyHelper'
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'
 const APP_USER_MODEL_ID_REGISTRY_ROOT = 'HKCU\\Software\\Classes\\AppUserModelId'
 const STARTUP_PATH = RUN_KEY + '\\' + STARTUP_VALUE_NAME
@@ -28,11 +28,11 @@ const MAX_STARTUP_COMMAND = 260
 const INSTALL_FIELDS = new Set(['key', 'types', 'appStorage', 'appId', 'appName', 'icon'])
 const CONTROL_CHARS = /[\x00-\x1f\x7f]/
 const POPUP_ENV_KEYS = Object.freeze({
-  title: 'HYPERNOTIFICATION_POPUP_TITLE',
-  body: 'HYPERNOTIFICATION_POPUP_BODY',
-  icon: 'HYPERNOTIFICATION_POPUP_ICON',
-  APP_USER_MODEL_ID: 'HYPERNOTIFICATION_POPUP_APP_USER_MODEL_ID',
-  REQUIRE_IDENTITY: 'HYPERNOTIFICATION_POPUP_REQUIRE_IDENTITY'
+  title: 'HYPERNOTIFY_POPUP_TITLE',
+  body: 'HYPERNOTIFY_POPUP_BODY',
+  icon: 'HYPERNOTIFY_POPUP_ICON',
+  APP_USER_MODEL_ID: 'HYPERNOTIFY_POPUP_APP_USER_MODEL_ID',
+  REQUIRE_IDENTITY: 'HYPERNOTIFY_POPUP_REQUIRE_IDENTITY'
 })
 
 function resolveHelperPaths (options = {}) {
@@ -43,8 +43,8 @@ function resolveHelperPaths (options = {}) {
   let configHome
   let dataHome
 
-  if (env.HYPERNOTIFICATION_HELPER_HOME) {
-    home = pathApi.resolve(env.HYPERNOTIFICATION_HELPER_HOME)
+  if (env.HYPERNOTIFY_HELPER_HOME) {
+    home = pathApi.resolve(env.HYPERNOTIFY_HELPER_HOME)
     configHome = pathApi.join(home, 'AppData', 'Roaming')
     dataHome = pathApi.join(home, 'AppData', 'Local')
   } else {
@@ -95,7 +95,7 @@ function summarizeKey (key) {
 function popupTitle (notification) {
   const title = notification && typeof notification.title === 'string' && notification.title.length > 0
     ? notification.title
-    : 'Hypernotification'
+    : 'HyperNotify'
   return title
 }
 
@@ -106,7 +106,7 @@ function popupBody (notification) {
   if (notification && typeof notification.type === 'string' && notification.type.length > 0) {
     return notification.type
   }
-  return 'Hypernotification'
+  return 'HyperNotify'
 }
 
 function popupIcon (notification) {
@@ -157,7 +157,7 @@ function createNotifier (options = {}) {
   const settingAumid = customAumid || POWERSHELL_APP_USER_MODEL_ID
 
   if (logger && typeof logger.info === 'function') {
-    let line = 'hypernotification helper Windows notifier setting: powershell=' + command +
+    let line = 'hypernotify helper Windows notifier setting: powershell=' + command +
       ' appUserModelId=' + settingAumid
     if (customIdentity) {
       line += ' appId=' + appId
@@ -172,13 +172,13 @@ function createNotifier (options = {}) {
 
   function logError (message) {
     if (logger && typeof logger.error === 'function') {
-      logger.error('hypernotification helper Windows notifier error: ' + message)
+      logger.error('hypernotify helper Windows notifier error: ' + message)
     }
   }
 
   function logWarning (message) {
     if (logger && typeof logger.warn === 'function') {
-      logger.warn('hypernotification helper Windows notifier warning: ' + message)
+      logger.warn('hypernotify helper Windows notifier warning: ' + message)
     }
   }
 

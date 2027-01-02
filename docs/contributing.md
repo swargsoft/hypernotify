@@ -26,8 +26,8 @@ notes/design history; check them against the current code before relying on them
 Requirements: Git, Node.js 20 or newer, npm.
 
 ```sh
-git clone https://github.com/swargsoft/hypernotify.git hypernotification
-cd hypernotification
+git clone https://github.com/swargsoft/hypernotify.git hypernotify
+cd hypernotify
 npm ci
 npm test
 ```
@@ -73,7 +73,7 @@ Useful checks:
 node helper/cli.js help        # CLI loads and prints usage
 npm pack --dry-run             # inspect package contents (docs/, helper/, examples/, etc.)
 git diff --check               # whitespace errors
-node -e "console.log(typeof require('hypernotification'))" # prints "function"
+node -e "console.log(typeof require('hypernotify'))" # prints "function"
 ```
 
 Native OS CI is not configured yet. Fake-runner tests on the Linux host are not proof of real
@@ -111,7 +111,7 @@ npm pack --dry-run
 2. Make the implementation/documentation change and add tests under `test/` where behavior changes.
 3. Update affected docs and the package `files` list if you add shipped files.
 4. Run `npm test`, `git diff --check`, and `npm pack --dry-run`.
-5. Commit only relevant files. Do not commit generated data such as `hypernotification-data/`,
+5. Commit only relevant files. Do not commit generated data such as `hypernotify-data/`,
    temporary storage, logs, or local test artifacts.
 6. Push to your fork or the repository and open a pull request describing the change, public
    behavior/API impact, and exact verification performed (including any OS flows not tested).

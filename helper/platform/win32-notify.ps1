@@ -8,11 +8,11 @@ $ErrorActionPreference = 'Stop'
 $builtInAppId = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
 $appId = $builtInAppId
 
-$customAppId = $env:HYPERNOTIFICATION_POPUP_APP_USER_MODEL_ID
-$requireIdentity = $env:HYPERNOTIFICATION_POPUP_REQUIRE_IDENTITY -eq '1'
+$customAppId = $env:HYPERNOTIFY_POPUP_APP_USER_MODEL_ID
+$requireIdentity = $env:HYPERNOTIFY_POPUP_REQUIRE_IDENTITY -eq '1'
 
 function Fail-Toast ([string]$message) {
-  [Console]::Error.WriteLine('Hypernotification toast error: ' + $message)
+  [Console]::Error.WriteLine('HyperNotify toast error: ' + $message)
   exit 1
 }
 
@@ -39,14 +39,14 @@ if (-not [string]::IsNullOrWhiteSpace($customAppId)) {
   Fail-Toast 'custom app identity was required but no AppUserModelID was supplied'
 }
 
-$title = $env:HYPERNOTIFICATION_POPUP_TITLE
+$title = $env:HYPERNOTIFY_POPUP_TITLE
 if ([string]::IsNullOrEmpty($title)) {
-  $title = 'Hypernotification'
+  $title = 'HyperNotify'
 }
 
-$body = $env:HYPERNOTIFICATION_POPUP_BODY
+$body = $env:HYPERNOTIFY_POPUP_BODY
 if ([string]::IsNullOrEmpty($body)) {
-  $body = 'Hypernotification'
+  $body = 'HyperNotify'
 }
 
 try {
@@ -84,6 +84,6 @@ try {
   if ($_.Exception.InnerException -and $_.Exception.InnerException.Message) {
     $message = $message + ' (' + $_.Exception.InnerException.Message + ')'
   }
-  [Console]::Error.WriteLine('Hypernotification toast error: ' + $message)
+  [Console]::Error.WriteLine('HyperNotify toast error: ' + $message)
   exit 1
 }

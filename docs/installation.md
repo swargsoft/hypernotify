@@ -14,11 +14,11 @@ script. Installing dependencies does not generate or compile anything.
 ## Install as a dependency
 
 ```sh
-npm install hypernotification
+npm install hypernotify
 ```
 
 > Version `0.1.0` in this repository may not be published to your npm registry. If
-> `npm install hypernotification` cannot find the package, use one of the local installation
+> `npm install hypernotify` cannot find the package, use one of the local installation
 > methods below.
 
 ## Install from a local clone directory
@@ -26,7 +26,7 @@ npm install hypernotification
 From your application's folder:
 
 ```sh
-npm install ../hypernotification
+npm install ../hypernotify
 ```
 
 The path is resolved relative to your app folder. You can also use an absolute path to the clone.
@@ -39,17 +39,17 @@ In the package checkout:
 npm pack
 ```
 
-This creates `hypernotification-0.1.0.tgz` in the checkout. In your application folder:
+This creates `hypernotify-0.1.0.tgz` in the checkout. In your application folder:
 
 ```sh
-npm install ../hypernotification/hypernotification-0.1.0.tgz
+npm install ../hypernotify/hypernotify-0.1.0.tgz
 ```
 
 ## Clone the repository for development or testing
 
 ```sh
-git clone https://github.com/swargsoft/hypernotify.git hypernotification
-cd hypernotification
+git clone https://github.com/swargsoft/hypernotify.git hypernotify
+cd hypernotify
 npm ci
 npm test
 ```
@@ -70,16 +70,16 @@ npm test
 - add a login startup entry.
 
 The desktop helper is only installed when your app calls `helper.enable()`/`helper.install()`, or
-when you explicitly run `hypernotification-helper install` (or `node helper/cli.js install`).
-Importing `hypernotification/helper` also has no side effects.
+when you explicitly run `hypernotify-helper install` (or `node helper/cli.js install`).
+Importing `hypernotify/helper` also has no side effects.
 
 ## Package entry points
 
 | Usage | Target | Runtime |
 | --- | --- | --- |
-| `require('hypernotification')` | `index.js` | Node.js 20+ and Bare |
-| `require('hypernotification/helper')` | `helper/index.js` | Node.js only (uses `node:fs`, `node:path`, `node:os`, `node:child_process`) |
-| `npx hypernotification-helper` | `./helper/cli.js` via package `bin` | Node.js only |
+| `require('hypernotify')` | `index.js` | Node.js 20+ and Bare |
+| `require('hypernotify/helper')` | `helper/index.js` | Node.js only (uses `node:fs`, `node:path`, `node:os`, `node:child_process`) |
+| `npx hypernotify-helper` | `./helper/cli.js` via package `bin` | Node.js only |
 | `node helper/cli.js ...` | `./helper/cli.js` in a checkout | Node.js only |
 
 The `exports` map is:

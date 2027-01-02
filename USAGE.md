@@ -1,4 +1,4 @@
-# How to use hypernotification
+# How to use hypernotify
 
 This guide uses simple English. It shows how to install the package, send and receive
 notifications, and turn desktop notifications on and off from your own app code. You do not
@@ -11,7 +11,7 @@ reference, platform setup, and architecture, see the
 In your app folder:
 
 ```sh
-npm install hypernotification
+npm install hypernotify
 ```
 
 `npm install` does **not** start a helper and does **not** add a login startup entry. Desktop
@@ -22,7 +22,7 @@ Requirements:
 - Node.js 20 or newer for Node apps. The background helper needs Node.js 20 or newer; Electron
   apps can use Electron's bundled Node runtime when it is version 20 or newer.
 - CommonJS `require()` (use `import` only if your build tool supports CommonJS interop).
-- `require('hypernotification/helper')` is Node-only. Call it in your Node app or in the
+- `require('hypernotify/helper')` is Node-only. Call it in your Node app or in the
   Electron main process, not in a browser page or renderer.
 
 ## 2. Sender code
@@ -31,11 +31,11 @@ A sender creates a notification feed and prints a key. Give that key to receiver
 
 ```js
 const path = require('node:path')
-const Hypernotification = require('hypernotification')
+const HyperNotify = require('hypernotify')
 
 async function main () {
   // Use the same folder every time so the sender key stays the same.
-  const sender = new Hypernotification(path.join(__dirname, 'data', 'sender'))
+  const sender = new HyperNotify(path.join(__dirname, 'data', 'sender'))
 
   await sender.ready()
   await sender.listen()
@@ -68,12 +68,12 @@ A receiver listens for notifications from a sender key.
 
 ```js
 const path = require('node:path')
-const Hypernotification = require('hypernotification')
+const HyperNotify = require('hypernotify')
 
 async function main () {
   const senderKey = process.argv[2] // copy sender.key from step 2
 
-  const receiver = new Hypernotification(path.join(__dirname, 'data', 'receiver'), {
+  const receiver = new HyperNotify(path.join(__dirname, 'data', 'receiver'), {
     key: senderKey,
     // Skip this line to receive all types. Use [] to receive none.
     types: ['message']
@@ -113,7 +113,7 @@ its own receiver. It does not share storage with your app.
 
 ```js
 const path = require('node:path')
-const helper = require('hypernotification/helper')
+const helper = require('hypernotify/helper')
 
 // Turn notifications on. Call this on every app start.
 // Calling it again with the same options does not start a second helper.
@@ -204,15 +204,15 @@ handles this by starting the background daemon with Electron's official
 // main.js (Electron main process)
 const path = require('node:path')
 const { app } = require('electron')
-const Hypernotification = require('hypernotification')
-const helper = require('hypernotification/helper')
+const HyperNotify = require('hypernotify')
+const helper = require('hypernotify/helper')
 
 let sender = null
 let quitting = false
 
 async function startNotifications () {
   const senderStorage = path.join(app.getPath('userData'), 'sender')
-  sender = new Hypernotification(senderStorage)
+  sender = new HyperNotify(senderStorage)
   await sender.ready()
   await sender.listen()
 
@@ -268,12 +268,12 @@ await helper.enable(
   { key: senderKey, appId: 'my-app', appName: 'My App' },
   {
     nodePath: '/usr/local/bin/node', // or C:\Program Files\nodejs\node.exe on Windows
-    daemonPath: '/absolute/path/to/unpacked/node_modules/hypernotification/helper/daemon.js'
+    daemonPath: '/absolute/path/to/unpacked/node_modules/hypernotify/helper/daemon.js'
   }
 )
 ```
 
-- A packaged Electron app may keep `node_modules/hypernotification/helper/daemon.js` inside
+- A packaged Electron app may keep `node_modules/hypernotify/helper/daemon.js` inside
   `app.asar`. Electron's Node mode can read ASAR archives per Electron docs, but this package
   has **not been tested in a packaged Electron app**. If startup fails, unpack the helper with
   your packager's `asarUnpack` setting and pass `daemonPath` as shown above.
@@ -284,7 +284,7 @@ await helper.enable(
 
 | Feature | Linux | Windows | macOS |
 | --- | --- | --- | --- |
-| Core sender/receiver (`require('hypernotification')`) | Works in Node.js 20+ | Node.js code is cross-platform; full helper flow tested on real Windows | Node.js code is cross-platform; helper not tested on a real Mac |
+| Core sender/receiver (`require('hypernotify')`) | Works in Node.js 20+ | Node.js code is cross-platform; full helper flow tested on real Windows | Node.js code is cross-platform; helper not tested on a real Mac |
 | Desktop popup from `helper.enable` | Implemented. **Not tested on a real Linux desktop.** WSL2 test failed because the notification service did not start. | Implemented. **Tested on real Windows and working.** | Implemented with `/usr/bin/osascript`. **Not tested on a real Mac.** |
 | Login startup after logout/login | Implemented with `systemd --user`. **Not tested on a real Linux desktop.** | Implemented with `HKCU\...\Run`. **Tested on real Windows and passed.** | Implemented with a user LaunchAgent. **Not tested on a real Mac.** |
 | Custom app name/icon | Passed to `notify-send` as `--app-name` and `--icon` when set. Fake-runner tests only. | **Tested on real Windows and working** (registry `DisplayName` + `IconUri`). | `appName` is shown as the notification subtitle. Custom Notification Center sender name/icon are **not possible** with `osascript`; the icon is stored but not shown. |

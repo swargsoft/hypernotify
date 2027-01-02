@@ -1,7 +1,7 @@
 const test = require('brittle')
 const b4a = require('b4a')
 const Corestore = require('corestore')
-const Hypernotification = require('..')
+const HyperNotify = require('..')
 const constants = require('../src/constants')
 const { createTestnet, waitFor, delay } = require('./helpers/testnet')
 const { makeTempDir, removeDir } = require('./helpers/temp')
@@ -29,7 +29,7 @@ async function truncateCore (dir, name) {
 test('read-state: delivered is unread, list paging/filter/fresh copies, markAsRead, independence', async function (t) {
   const net = await createTestnet()
   const dir = await makeTempDir()
-  const sender = new Hypernotification(dir + '/sender', { dht: net.createNode() })
+  const sender = new HyperNotify(dir + '/sender', { dht: net.createNode() })
   let receiver = null
   let other = null
 
@@ -48,7 +48,7 @@ test('read-state: delivered is unread, list paging/filter/fresh copies, markAsRe
       }))
     }
 
-    receiver = new Hypernotification(dir + '/receiver', {
+    receiver = new HyperNotify(dir + '/receiver', {
       key: sender.key,
       dht: net.createNode()
     })
@@ -107,7 +107,7 @@ test('read-state: delivered is unread, list paging/filter/fresh copies, markAsRe
     t.is(events.length, 55)
 
     // Independent receiver keeps its own unread state for the same notification IDs.
-    other = new Hypernotification(dir + '/other', {
+    other = new HyperNotify(dir + '/other', {
       key: sender.key,
       dht: net.createNode()
     })
@@ -126,7 +126,7 @@ test('read-state: delivered is unread, list paging/filter/fresh copies, markAsRe
 
     // Persisted read state survives a clean restart, with no redelivery.
     await receiver.close()
-    receiver = new Hypernotification(dir + '/receiver', {
+    receiver = new HyperNotify(dir + '/receiver', {
       key: sender.key,
       dht: net.createNode()
     })
@@ -147,7 +147,7 @@ test('read-state: delivered is unread, list paging/filter/fresh copies, markAsRe
     // Clearing local read state does not re-deliver already processed blocks.
     await receiver.close()
     await truncateCore(dir + '/receiver', constants.READ_CORE_PREFIX + sender.key)
-    receiver = new Hypernotification(dir + '/receiver', {
+    receiver = new HyperNotify(dir + '/receiver', {
       key: sender.key,
       dht: net.createNode()
     })
@@ -173,7 +173,7 @@ test('read-state: delivered is unread, list paging/filter/fresh copies, markAsRe
 test('read-state: markAsRead works inside the notification event handler', async function (t) {
   const net = await createTestnet()
   const dir = await makeTempDir()
-  const sender = new Hypernotification(dir + '/sender', { dht: net.createNode() })
+  const sender = new HyperNotify(dir + '/sender', { dht: net.createNode() })
   let receiver = null
 
   try {
@@ -181,7 +181,7 @@ test('read-state: markAsRead works inside the notification event handler', async
     await sender.listen()
     const sent = await sender.send({ type: 'note', title: 'Mark me' })
 
-    receiver = new Hypernotification(dir + '/receiver', {
+    receiver = new HyperNotify(dir + '/receiver', {
       key: sender.key,
       dht: net.createNode()
     })
@@ -214,7 +214,7 @@ test('read-state: corrupted delivery ledger and read state fail closed', async f
 
   try {
     const deliveryStorage = dir + '/delivery-corrupt'
-    let receiver = new Hypernotification(deliveryStorage, { key })
+    let receiver = new HyperNotify(deliveryStorage, { key })
     await receiver.ready()
     await receiver.close()
 
@@ -228,12 +228,12 @@ test('read-state: corrupted delivery ledger and read state fail closed', async f
       await store.close()
     }
 
-    receiver = new Hypernotification(deliveryStorage, { key })
+    receiver = new HyperNotify(deliveryStorage, { key })
     t.is(await expectRejectCode(receiver.ready(), 'INVALID_CURSOR'), null)
     await receiver.close()
 
     const readStorage = dir + '/read-corrupt'
-    receiver = new Hypernotification(readStorage, { key })
+    receiver = new HyperNotify(readStorage, { key })
     await receiver.ready()
     await receiver.close()
 
@@ -247,7 +247,7 @@ test('read-state: corrupted delivery ledger and read state fail closed', async f
       await store.close()
     }
 
-    receiver = new Hypernotification(readStorage, { key })
+    receiver = new HyperNotify(readStorage, { key })
     t.is(await expectRejectCode(receiver.ready(), 'INVALID_READ_STATE'), null)
     await receiver.close()
   } finally {

@@ -71,7 +71,7 @@ function normalizeTypes (types) {
   return result
 }
 
-class Hypernotification extends EventEmitter {
+class HyperNotify extends EventEmitter {
   constructor (storage, options = {}) {
     super()
 
@@ -744,4 +744,4 @@ class Hypernotification extends EventEmitter {
   }
 }
 
-module.exports = Hypernotification
+module.exports = HyperNotify

@@ -1,6 +1,6 @@
 const test = require('brittle')
 const b4a = require('b4a')
-const Hypernotification = require('..')
+const HyperNotify = require('..')
 const { makeTempDir, removeDir } = require('./helpers/temp')
 
 const VALID_KEY = 'a'.repeat(64)
@@ -20,13 +20,13 @@ test('validation: invalid storage, key, and types reject on ready', async functi
 
   try {
     for (const storage of ['', '   ', 123, null, [], true]) {
-      const instance = new Hypernotification(storage)
+      const instance = new HyperNotify(storage)
       await expectRejectCode(t, instance.ready(), 'INVALID_STORAGE', 'storage ' + JSON.stringify(storage))
       await instance.close()
     }
 
     for (const key of ['abc', 'g'.repeat(64), b4a.alloc(31), null, 42, {}]) {
-      const instance = new Hypernotification(dir + '/bad-key', { key })
+      const instance = new HyperNotify(dir + '/bad-key', { key })
       await expectRejectCode(t, instance.ready(), 'INVALID_KEY')
       await instance.close()
     }
@@ -42,7 +42,7 @@ test('validation: invalid storage, key, and types reject on ready', async functi
       new Array(129).fill('a')
     ]
     for (const types of badTypeArrays) {
-      const instance = new Hypernotification(dir + '/bad-types-' + Math.random(), {
+      const instance = new HyperNotify(dir + '/bad-types-' + Math.random(), {
         key: VALID_KEY,
         types
       })
@@ -50,7 +50,7 @@ test('validation: invalid storage, key, and types reject on ready', async functi
       await instance.close()
     }
 
-    const senderWithTypes = new Hypernotification(dir + '/sender-types', {
+    const senderWithTypes = new HyperNotify(dir + '/sender-types', {
       types: ['note']
     })
     await expectRejectCode(t, senderWithTypes.ready(), 'INVALID_TYPES')
@@ -62,7 +62,7 @@ test('validation: invalid storage, key, and types reject on ready', async functi
 
 test('validation: send misuse rejects INVALID_NOTIFICATION and appends nothing', async function (t) {
   const dir = await makeTempDir()
-  const sender = new Hypernotification(dir + '/sender')
+  const sender = new HyperNotify(dir + '/sender')
 
   try {
     await expectRejectCode(
@@ -112,7 +112,7 @@ test('validation: send misuse rejects INVALID_NOTIFICATION and appends nothing',
 
 test('validation: receiver role, IDs, not-ready, and list options errors', async function (t) {
   const dir = await makeTempDir()
-  const receiver = new Hypernotification(dir + '/receiver', { key: VALID_KEY })
+  const receiver = new HyperNotify(dir + '/receiver', { key: VALID_KEY })
 
   try {
     await expectRejectCode(t, receiver.markAsRead(VALID_KEY + ':0'), 'NOT_READY')
@@ -167,7 +167,7 @@ test('validation: receiver role, IDs, not-ready, and list options errors', async
 
 test('validation: concurrent send is serialized in call order', async function (t) {
   const dir = await makeTempDir()
-  const sender = new Hypernotification(dir + '/sender')
+  const sender = new HyperNotify(dir + '/sender')
 
   try {
     await sender.ready()

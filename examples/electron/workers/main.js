@@ -1,6 +1,6 @@
 // CommonJS Bare worker for a hello-pear-electron-shaped app.
 // Copy this file over/into the template's workers/main.js and add
-// `hypernotification` to the app's dependencies.
+// `hypernotify` to the app's dependencies.
 
 const PearRuntime = require('pear-runtime') // pear-runtime on desktop; pear-mobile on mobile
 const Hyperswarm = require('hyperswarm')
@@ -10,7 +10,7 @@ const FramedStream = require('framed-stream')
 const path = require('bare-path')
 const dir = require('bare-storage')
 const { isBareKit } = require('which-runtime')
-const Hypernotification = require('hypernotification')
+const HyperNotify = require('hypernotify')
 
 // mobile doesn't have the executable path (argv[0])
 // and the worker entry path (argv[1]) in the workers argv's
@@ -61,8 +61,8 @@ async function initInstance (message) {
     options.types = message.types
   }
 
-  const instance = new Hypernotification(
-    path.join(updaterConfig.dir, 'hypernotification', storageName),
+  const instance = new HyperNotify(
+    path.join(updaterConfig.dir, 'hypernotify', storageName),
     options
   )
 

@@ -50,7 +50,7 @@ The helper logs popup failures and keeps receiving; it does not stop the daemon.
 
 Run the daemon in the foreground with `node helper/daemon.js --config <path>` to see notifier
 logging:
-Linux helper service logs go through systemd (`journalctl --user -u hypernotification-helper` or
+Linux helper service logs go through systemd (`journalctl --user -u hypernotify-helper` or
 the per-app unit, when available); macOS writes `helper.log` and `helper.err.log` in the helper
 data directory; the Windows detached daemon runs with ignored stdio, so use a foreground manual
 daemon run to view its logs.
@@ -150,7 +150,7 @@ A required OS command failed or could not run:
 
 On Windows install, registering custom identity (`DisplayName`/`IconUri`) failed or readback
 mismatched. Install rolls back the app's files/registry changes and reports this error. Check the
-`HKCU\Software\Classes\AppUserModelId\Hypernotification.Helper.<app-id>` registry permissions and
+`HKCU\Software\Classes\AppUserModelId\HyperNotify.Helper.<app-id>` registry permissions and
 values, then retry. At popup time, missing/failing identity falls back to the built-in PowerShell
 identity with a `POPUP_IDENTITY_FALLBACK` log warning instead of failing install.
 
@@ -175,10 +175,10 @@ with `UNSUPPORTED_PLATFORM`. The core package itself is Node/Bare cross-platform
   automatically at Windows login, enabling linger, and other system-level startup changes are not
   performed by this package.
 - Check `notify-send` manually in the desktop session before testing the helper.
-- Verify the unit path and status: `systemctl --user status hypernotification-helper` (or
-  `hypernotification-helper-<app-id>`); unit file is under
+- Verify the unit path and status: `systemctl --user status hypernotify-helper` (or
+  `hypernotify-helper-<app-id>`); unit file is under
   `$XDG_CONFIG_HOME/systemd/user/` (default `~/.config/systemd/user/`).
-- `HYPERNOTIFICATION_HELPER_HOME` redirects file paths only; it does not replace the real user
+- `HYPERNOTIFY_HELPER_HOME` redirects file paths only; it does not replace the real user
   systemd manager.
 
 ### macOS
@@ -202,7 +202,7 @@ with `UNSUPPORTED_PLATFORM`. The core package itself is Node/Bare cross-platform
   per-user `HKCU\...\Run` value.
 - Legacy/no-branding helpers use the built-in Windows PowerShell AppUserModelID and show as
   "Windows PowerShell". Use `--app-id` plus `--app-name`/`--icon` for custom registry identity.
-- `HYPERNOTIFICATION_HELPER_HOME` maps file paths under the override but does **not** isolate real
+- `HYPERNOTIFY_HELPER_HOME` maps file paths under the override but does **not** isolate real
   `HKCU` Run/identity registry writes or daemon spawning.
 - `stop` kills the recorded PID tree with `taskkill.exe /PID <pid> /T /F` and removes the PID file;
   `status` reports active only if the startup value exists and its PID is running.
@@ -214,8 +214,8 @@ with `UNSUPPORTED_PLATFORM`. The core package itself is Node/Bare cross-platform
   `nodePath` and an unpacked `daemonPath` in the second argument to `helper.enable`.
 - Packaged Electron apps are **untested**. If `daemon.js` is inside `app.asar` and cannot be read,
   unpack the helper with your packager's `asarUnpack` setting and pass `daemonPath`.
-- `require('hypernotification/helper')` is Node-only; call it in the Electron main process, not the
-  renderer or Bare worker. `require('hypernotification')` can run in the Bare worker as in
+- `require('hypernotify/helper')` is Node-only; call it in the Electron main process, not the
+  renderer or Bare worker. `require('hypernotify')` can run in the Bare worker as in
   [`examples/electron`](../examples/electron/README.md).
 
 ## Core receiver/read-state issues

@@ -6,8 +6,8 @@ This walkthrough runs the package from a cloned checkout. For OS-specific shell 
 ## 1. Clone, install, and verify
 
 ```sh
-git clone https://github.com/swargsoft/hypernotify.git hypernotification
-cd hypernotification
+git clone https://github.com/swargsoft/hypernotify.git hypernotify
+cd hypernotify
 npm ci
 npm test
 ```
@@ -42,12 +42,12 @@ node examples/receiver.js <sender-key> message,build.finished
 Type a message in terminal 1 and press Enter. Terminal 2 prints the notification. Stop either
 example with `Ctrl+C`.
 
-By default the examples store data in `./hypernotification-data/sender` and
-`./hypernotification-data/receiver/<first-12-key-chars>`. Set `HYPERNOTIFICATION_STORAGE` to use a
+By default the examples store data in `./hypernotify-data/sender` and
+`./hypernotify-data/receiver/<first-12-key-chars>`. Set `HYPERNOTIFY_STORAGE` to use a
 different directory:
 
 ```sh
-HYPERNOTIFICATION_STORAGE=/tmp/hn-sender node examples/sender.js
+HYPERNOTIFY_STORAGE=/tmp/hn-sender node examples/sender.js
 ```
 
 The examples use the public Hyperswarm DHT. Reusing the same storage keeps the sender key and
@@ -56,16 +56,16 @@ sender or another peer holding those blocks is online.
 
 ## 3. Use the core API in your app
 
-Install the package in your app folder (`npm install hypernotification` or a local path/tarball as
+Install the package in your app folder (`npm install hypernotify` or a local path/tarball as
 described in [Installation](installation.md)).
 
 `sender.js`:
 
 ```js
-const Hypernotification = require('hypernotification')
+const HyperNotify = require('hypernotify')
 
 async function main () {
-  const sender = new Hypernotification('./data/sender')
+  const sender = new HyperNotify('./data/sender')
 
   await sender.ready()
   await sender.listen()
@@ -93,10 +93,10 @@ main().catch((err) => {
 `receiver.js`:
 
 ```js
-const Hypernotification = require('hypernotification')
+const HyperNotify = require('hypernotify')
 
 async function main () {
-  const receiver = new Hypernotification('./data/receiver', {
+  const receiver = new HyperNotify('./data/receiver', {
     key: process.argv[2],          // copy sender.key printed above
     types: ['message']             // omit for all types; [] receives none
   })
@@ -135,7 +135,7 @@ Node-only, so call it from a Node app or Electron main process, not a browser re
 
 ```js
 const path = require('node:path')
-const helper = require('hypernotification/helper')
+const helper = require('hypernotify/helper')
 
 async function main () {
   const senderKey = process.argv[2] // 64-character sender.key
@@ -180,7 +180,7 @@ replayed. `disable` removes startup/config but keeps receiver storage unless `pu
 - Remove helper setup with `helper.disable({ appId })` or the CLI `uninstall [--app-id <id>]`
   (add `--purge` to delete stored receiver data).
 - Delete any local data folders you created for testing (for example `./data`,
-  `./hypernotification-data`).
+  `./hypernotify-data`).
 
 ## Next steps
 

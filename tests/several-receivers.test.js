@@ -1,12 +1,12 @@
 const test = require('brittle')
-const Hypernotification = require('..')
+const HyperNotify = require('..')
 const { createTestnet, waitFor, delay } = require('./helpers/testnet')
 const { makeTempDir, removeDir } = require('./helpers/temp')
 
 test('several-receivers: live recipients, late joiner, and shared history', async function (t) {
   const net = await createTestnet()
   const dir = await makeTempDir()
-  const sender = new Hypernotification(dir + '/sender', { dht: net.createNode() })
+  const sender = new HyperNotify(dir + '/sender', { dht: net.createNode() })
   const receivers = []
 
   try {
@@ -14,7 +14,7 @@ test('several-receivers: live recipients, late joiner, and shared history', asyn
     await sender.listen()
 
     const makeReceiver = async (name) => {
-      const receiver = new Hypernotification(dir + '/' + name, {
+      const receiver = new HyperNotify(dir + '/' + name, {
         key: sender.key,
         dht: net.createNode()
       })
@@ -69,7 +69,7 @@ test('several-receivers: live recipients, late joiner, and shared history', asyn
 test('several-receivers: peer with a copy serves catch-up while sender is offline', async function (t) {
   const net = await createTestnet()
   const dir = await makeTempDir()
-  let sender = new Hypernotification(dir + '/sender', { dht: net.createNode() })
+  let sender = new HyperNotify(dir + '/sender', { dht: net.createNode() })
   let a = null
   let b = null
 
@@ -78,7 +78,7 @@ test('several-receivers: peer with a copy serves catch-up while sender is offlin
     await sender.listen()
     const key = sender.key
 
-    a = new Hypernotification(dir + '/a', { key, dht: net.createNode() })
+    a = new HyperNotify(dir + '/a', { key, dht: net.createNode() })
     const aEvents = []
     a.on('notification', (n) => aEvents.push(n))
     await a.ready()
@@ -96,7 +96,7 @@ test('several-receivers: peer with a copy serves catch-up while sender is offlin
     await sender.close()
     sender = null
 
-    b = new Hypernotification(dir + '/b', { key, dht: net.createNode() })
+    b = new HyperNotify(dir + '/b', { key, dht: net.createNode() })
     const bEvents = []
     b.on('notification', (n) => bEvents.push(n))
     await b.ready()
@@ -108,7 +108,7 @@ test('several-receivers: peer with a copy serves catch-up while sender is offlin
     })
     t.alike(bEvents.map((n) => n.id), sent.map((n) => n.id))
 
-    sender = new Hypernotification(dir + '/sender', { dht: net.createNode() })
+    sender = new HyperNotify(dir + '/sender', { dht: net.createNode() })
     await sender.ready()
     t.is(sender.key, key)
     await sender.listen()
@@ -136,7 +136,7 @@ test('several-receivers: missing blocks are unavailable when every copy holder i
   let receiver = null
 
   try {
-    sender = new Hypernotification(dir + '/sender', { dht: net.createNode() })
+    sender = new HyperNotify(dir + '/sender', { dht: net.createNode() })
     await sender.ready()
     await sender.listen()
     const key = sender.key
@@ -144,7 +144,7 @@ test('several-receivers: missing blocks are unavailable when every copy holder i
     await sender.close()
     sender = null
 
-    receiver = new Hypernotification(dir + '/receiver', { key, dht: net.createNode() })
+    receiver = new HyperNotify(dir + '/receiver', { key, dht: net.createNode() })
     const events = []
     receiver.on('notification', (n) => events.push(n))
     await receiver.ready()

@@ -15,10 +15,10 @@ test('module: package is CommonJS and exports the constructor', function (t) {
   t.is(pkg.exports['.'].node, './index.js')
   t.is(pkg.exports['.'].default, './index.js')
 
-  const Hypernotification = require('..')
-  t.is(typeof Hypernotification, 'function')
-  const selfReference = require('hypernotification')
-  t.is(selfReference, Hypernotification)
+  const HyperNotify = require('..')
+  t.is(typeof HyperNotify, 'function')
+  const selfReference = require('hypernotify')
+  t.is(selfReference, HyperNotify)
 
   const runtimeFiles = [
     path.join(ROOT, 'index.js'),
@@ -26,7 +26,7 @@ test('module: package is CommonJS and exports the constructor', function (t) {
     path.join(ROOT, 'src', 'errors.js'),
     path.join(ROOT, 'src', 'format.js'),
     path.join(ROOT, 'src', 'state.js'),
-    path.join(ROOT, 'src', 'hypernotification.js')
+    path.join(ROOT, 'src', 'hypernotify.js')
   ]
 
   for (const file of runtimeFiles) {

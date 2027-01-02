@@ -5,7 +5,7 @@ and helper config file. For installation see [Installation](installation.md), an
 platform behavior/paths see the [Helper Guide](helper-guide.md).
 
 - [Core API](#core-api)
-  - [`new Hypernotification(storage, options?)`](#new-hypernotificationstorage-options)
+  - [`new HyperNotify(storage, options?)`](#new-hypernotifystorage-options)
   - [`key`](#key)
   - [`ready()`](#ready)
   - [`listen()`](#listen)
@@ -35,13 +35,13 @@ platform behavior/paths see the [Helper Guide](helper-guide.md).
 Load the core package with:
 
 ```js
-const Hypernotification = require('hypernotification')
+const HyperNotify = require('hypernotify')
 ```
 
-`require('hypernotification')` exports the `Hypernotification` class. The package is CommonJS
+`require('hypernotify')` exports the `HyperNotify` class. The package is CommonJS
 and has no ESM entry.
 
-### `new Hypernotification(storage, options?)`
+### `new HyperNotify(storage, options?)`
 
 Creates a sender or receiver instance. Constructor validation errors are reported asynchronously
 when `ready()` is awaited.
@@ -280,7 +280,7 @@ records are idempotent by ID.
 
 ### Core error and warning codes
 
-Operational failures reject with a `HypernotificationError` (`Error` subclass) carrying a stable
+Operational failures reject with a `HyperNotifyError` (`Error` subclass) carrying a stable
 `.code` and optional `.cause`.
 
 | Code | Meaning |
@@ -311,14 +311,14 @@ The helper is a separate background receiver with its own storage, login startup
 platform popup notifier. Load it with:
 
 ```js
-const helper = require('hypernotification/helper')
+const helper = require('hypernotify/helper')
 ```
 
-`require('hypernotification/helper')` is **Node-only** (it uses `node:fs`, `node:path`, `node:os`,
+`require('hypernotify/helper')` is **Node-only** (it uses `node:fs`, `node:path`, `node:os`,
 and `node:child_process`). Call it from a Node app or the Electron main process, not from a
 browser/bundle/renderer without IPC or from Bare. Importing it has no side effects.
 
-All async helper functions return promises and reject with `HypernotificationError` carrying
+All async helper functions return promises and reject with `HyperNotifyError` carrying
 `.code`. Paths, platform commands, and popup identity behavior are detailed in the
 [Helper Guide](helper-guide.md).
 
@@ -410,7 +410,7 @@ always performs an install/update and returns the platform install result rather
 If `appName` is passed without `appId`, errors `INVALID_HELPER_CONFIG`. `appId`/`appName`/`icon`
 must satisfy the same rules as `enable`; invalid icon files reject `INVALID_ICON` before writes.
 
-Common return fields: `ok: true`, `service: 'hypernotification-helper'`, `keySummary`, `types`
+Common return fields: `ok: true`, `service: 'hypernotify-helper'`, `keySummary`, `types`
 (array or `null`), `storage`, `appStorage` (path or `null`), `configPath`.
 Additional fields:
 
@@ -529,13 +529,13 @@ built-in PowerShell identity. The macOS notifier logs its osascript setting and 
 | `UNSUPPORTED_PLATFORM` | Platform is not one of `linux`, `win32`, `darwin` |
 | `INVALID_CLI_ARGS` | CLI missing/duplicate/unknown flags, missing values, invalid `--types`, etc.; also prints usage |
 
-`helper/cli.js` prints helper errors as `hypernotification helper: <message> [CODE]` on stderr and
+`helper/cli.js` prints helper errors as `hypernotify helper: <message> [CODE]` on stderr and
 sets exit status 1. It prints usage after `INVALID_CLI_ARGS`.
 
 ## Helper CLI
 
 From a repository checkout use `node helper/cli.js`; from an app depending on the package use
-`npx hypernotification-helper` (or `node node_modules/hypernotification/helper/cli.js`).
+`npx hypernotify-helper` (or `node node_modules/hypernotify/helper/cli.js`).
 
 ### Usage
 
@@ -562,16 +562,16 @@ Usage:
 
 CLI output summaries:
 
-- `install`: `Installed hypernotification helper.` then optional `app:`, `app name:`, `identity:`,
+- `install`: `Installed hypernotify helper.` then optional `app:`, `app name:`, `identity:`,
   plus `config:`, `storage:`, and `unit:` (Linux) or `startup:` (Windows/macOS).
 - `stop`: `Helper service stopped.` or `Helper service is not installed.`
 - `status`: `state: <state>`, optional `app:`, `app name:`, `identity:`, `key: <keySummary>`,
   `types: <list or (none)>`, `storage:`, `config: <path>` (appends `(missing)`/`(invalid)` if not
   `ok`), and `unit:`/`startup:` path.
-- `uninstall`: `Uninstalled hypernotification helper.` or
-  `Hypernotification helper is not installed.`, then `storage: <path> (preserved|removed)`.
+- `uninstall`: `Uninstalled hypernotify helper.` or
+  `HyperNotify helper is not installed.`, then `storage: <path> (preserved|removed)`.
 
-CLI errors print `hypernotification helper: <message> [CODE]` to stderr, print usage for
+CLI errors print `hypernotify helper: <message> [CODE]` to stderr, print usage for
 `INVALID_CLI_ARGS`, and exit with status 1.
 
 ### Examples

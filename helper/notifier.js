@@ -3,7 +3,7 @@
 const { spawn } = require('node:child_process')
 const { createError } = require('../src/errors')
 
-const APP_NAME = 'Hypernotification'
+const APP_NAME = 'HyperNotify'
 const DEFAULT_COMMAND = 'notify-send'
 const URGENCIES = Object.freeze({
   low: 'low',
@@ -18,7 +18,7 @@ function urgencyFor (priority) {
 function buildArgs (notification, identity = {}) {
   const title = notification && typeof notification.title === 'string'
     ? notification.title
-    : 'Hypernotification'
+    : 'HyperNotify'
   const fallbackBody = notification && typeof notification.type === 'string'
     ? notification.type
     : ''

@@ -116,14 +116,14 @@ function registryOutput (commandLine) {
 
 function makeTempPaths (dir) {
   return resolveHelperPaths({
-    env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+    env: { HYPERNOTIFY_HELPER_HOME: dir },
     pathApi: path
   })
 }
 
 test('helper-windows: resolves Windows user-profile paths, fallbacks and isolated helper home', function (t) {
-  t.is(SERVICE_NAME, 'hypernotification-helper')
-  t.is(STARTUP_VALUE_NAME, 'HypernotificationHelper')
+  t.is(SERVICE_NAME, 'hypernotify-helper')
+  t.is(STARTUP_VALUE_NAME, 'HyperNotifyHelper')
   t.is(RUN_KEY, 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run')
   t.is(STARTUP_PATH, RUN_KEY + '\\' + STARTUP_VALUE_NAME)
 
@@ -134,9 +134,9 @@ test('helper-windows: resolves Windows user-profile paths, fallbacks and isolate
       LOCALAPPDATA: 'C:\\Users\\Alice\\AppData\\Local'
     }
   })
-  t.is(defaults.configPath, 'C:\\Users\\Alice\\AppData\\Roaming\\hypernotification-helper\\config.json')
-  t.is(defaults.storage, 'C:\\Users\\Alice\\AppData\\Local\\hypernotification-helper\\receiver')
-  t.is(defaults.pidPath, 'C:\\Users\\Alice\\AppData\\Local\\hypernotification-helper\\helper.pid')
+  t.is(defaults.configPath, 'C:\\Users\\Alice\\AppData\\Roaming\\hypernotify-helper\\config.json')
+  t.is(defaults.storage, 'C:\\Users\\Alice\\AppData\\Local\\hypernotify-helper\\receiver')
+  t.is(defaults.pidPath, 'C:\\Users\\Alice\\AppData\\Local\\hypernotify-helper\\helper.pid')
   t.is(defaults.registryKey, RUN_KEY)
   t.is(defaults.startupValueName, STARTUP_VALUE_NAME)
   t.is(defaults.startupPath, STARTUP_PATH)
@@ -144,20 +144,20 @@ test('helper-windows: resolves Windows user-profile paths, fallbacks and isolate
   const fallback = resolveHelperPaths({
     env: { USERPROFILE: 'C:\\Users\\Bob' }
   })
-  t.is(fallback.configPath, 'C:\\Users\\Bob\\AppData\\Roaming\\hypernotification-helper\\config.json')
-  t.is(fallback.storage, 'C:\\Users\\Bob\\AppData\\Local\\hypernotification-helper\\receiver')
+  t.is(fallback.configPath, 'C:\\Users\\Bob\\AppData\\Roaming\\hypernotify-helper\\config.json')
+  t.is(fallback.storage, 'C:\\Users\\Bob\\AppData\\Local\\hypernotify-helper\\receiver')
 
   const isolated = resolveHelperPaths({
     env: {
       USERPROFILE: 'C:\\Users\\Alice',
       APPDATA: 'C:\\Should\\Not\\Use',
       LOCALAPPDATA: 'C:\\Should\\Not\\Use',
-      HYPERNOTIFICATION_HELPER_HOME: 'D:\\isolated helper home'
+      HYPERNOTIFY_HELPER_HOME: 'D:\\isolated helper home'
     }
   })
-  t.is(isolated.configPath, 'D:\\isolated helper home\\AppData\\Roaming\\hypernotification-helper\\config.json')
-  t.is(isolated.storage, 'D:\\isolated helper home\\AppData\\Local\\hypernotification-helper\\receiver')
-  t.is(isolated.pidPath, 'D:\\isolated helper home\\AppData\\Local\\hypernotification-helper\\helper.pid')
+  t.is(isolated.configPath, 'D:\\isolated helper home\\AppData\\Roaming\\hypernotify-helper\\config.json')
+  t.is(isolated.storage, 'D:\\isolated helper home\\AppData\\Local\\hypernotify-helper\\receiver')
+  t.is(isolated.pidPath, 'D:\\isolated helper home\\AppData\\Local\\hypernotify-helper\\helper.pid')
 })
 
 test('helper-windows: popup notifier uses native WinRT toast with PowerShell AppUserModelID via Windows PowerShell without a shell', async function (t) {
@@ -173,7 +173,7 @@ test('helper-windows: popup notifier uses native WinRT toast with PowerShell App
     process.nextTick(() => child.emit('close', 0))
     return child
   }
-  const scriptPath = 'C:\\Program Files\\Hypernotification\\helper\\platform\\win32-notify.ps1'
+  const scriptPath = 'C:\\Program Files\\HyperNotify\\helper\\platform\\win32-notify.ps1'
   const logger = fakeLogger()
   const notifier = createNotifier({
     spawn,
@@ -212,24 +212,24 @@ test('helper-windows: popup notifier uses native WinRT toast with PowerShell App
   t.is(call.options.shell, false)
   t.alike(call.options.stdio, ['ignore', 'pipe', 'pipe'])
   t.is(call.options.windowsHide, true)
-  t.is(call.options.env.HYPERNOTIFICATION_POPUP_TITLE, '-Build "finished" <tag> & "quoted"')
-  t.is(call.options.env.HYPERNOTIFICATION_POPUP_BODY, 'Unicode ✅ and\nnewlines <xml> & "body"')
-  t.is(call.options.env.HYPERNOTIFICATION_POPUP_ICON, 'Warning')
+  t.is(call.options.env.HYPERNOTIFY_POPUP_TITLE, '-Build "finished" <tag> & "quoted"')
+  t.is(call.options.env.HYPERNOTIFY_POPUP_BODY, 'Unicode ✅ and\nnewlines <xml> & "body"')
+  t.is(call.options.env.HYPERNOTIFY_POPUP_ICON, 'Warning')
   t.is(call.options.env.Path, 'C:\\Windows\\System32')
   t.is(call.args.join(' ').includes('-Build'), false, 'title is not interpolated into command arguments')
 
   const env = buildPopupEnv({ type: 'message', title: '', body: '', priority: 'low' })
   t.alike(env, {
-    HYPERNOTIFICATION_POPUP_TITLE: 'Hypernotification',
-    HYPERNOTIFICATION_POPUP_BODY: 'message',
-    HYPERNOTIFICATION_POPUP_ICON: 'Info'
+    HYPERNOTIFY_POPUP_TITLE: 'HyperNotify',
+    HYPERNOTIFY_POPUP_BODY: 'message',
+    HYPERNOTIFY_POPUP_ICON: 'Info'
   })
   t.alike(buildPopupEnv({ type: '', title: '', body: '', priority: 'normal' }), {
-    HYPERNOTIFICATION_POPUP_TITLE: 'Hypernotification',
-    HYPERNOTIFICATION_POPUP_BODY: 'Hypernotification',
-    HYPERNOTIFICATION_POPUP_ICON: 'Info'
+    HYPERNOTIFY_POPUP_TITLE: 'HyperNotify',
+    HYPERNOTIFY_POPUP_BODY: 'HyperNotify',
+    HYPERNOTIFY_POPUP_ICON: 'Info'
   })
-  t.alike(buildPopupEnv({ type: 'note', title: 'Title', body: 'Body', priority: 'unknown' }).HYPERNOTIFICATION_POPUP_ICON, 'Info')
+  t.alike(buildPopupEnv({ type: 'note', title: 'Title', body: 'Body', priority: 'unknown' }).HYPERNOTIFY_POPUP_ICON, 'Info')
 
   const args = buildNotifyArgs({ scriptPath })
   t.is(args[args.length - 1], scriptPath)
@@ -242,8 +242,8 @@ test('helper-windows: popup notifier uses native WinRT toast with PowerShell App
   t.ok(script.includes('ToastGeneric'))
   t.ok(script.includes('CreateTextNode($title)'), 'title is added as a text node')
   t.ok(script.includes('CreateTextNode($body)'), 'body is added as a text node')
-  t.ok(script.includes('HYPERNOTIFICATION_POPUP_TITLE'))
-  t.ok(script.includes('HYPERNOTIFICATION_POPUP_BODY'))
+  t.ok(script.includes('HYPERNOTIFY_POPUP_TITLE'))
+  t.ok(script.includes('HYPERNOTIFY_POPUP_BODY'))
   t.ok(script.includes('[Console]::Error.WriteLine'), 'PowerShell script writes errors to stderr')
   t.ok(script.includes('exit 1'), 'PowerShell script exits non-zero on error')
   t.is(script.includes('System.Windows.Forms'), false, 'legacy WinForms balloon API was removed')
@@ -286,7 +286,7 @@ test('helper-windows: notifier reports spawn and non-zero exit failures as NOTIF
 })
 
 test('helper-windows: notifier captures and logs PowerShell stderr and includes it in failures', async function (t) {
-  const stderrText = 'Hypernotification toast error: access denied\n'
+  const stderrText = 'HyperNotify toast error: access denied\n'
   const logger = fakeLogger()
   const spawn = (command, args, options) => {
     const child = new EventEmitter()
@@ -344,12 +344,12 @@ test('helper-windows: builds quoted per-user Run startup command and enforces th
 
   const commandLine = buildStartupCommand({
     nodePath: 'C:\\Program Files\\nodejs\\node.exe',
-    daemonPath: 'C:\\Users\\Alice\\My App\\hypernotification\\helper\\daemon.js',
-    configPath: 'C:\\Users\\Alice\\AppData\\Roaming\\hypernotification-helper\\config.json'
+    daemonPath: 'C:\\Users\\Alice\\My App\\hypernotify\\helper\\daemon.js',
+    configPath: 'C:\\Users\\Alice\\AppData\\Roaming\\hypernotify-helper\\config.json'
   })
   t.is(
     commandLine,
-    '"C:\\Program Files\\nodejs\\node.exe" "C:\\Users\\Alice\\My App\\hypernotification\\helper\\daemon.js" --config "C:\\Users\\Alice\\AppData\\Roaming\\hypernotification-helper\\config.json"'
+    '"C:\\Program Files\\nodejs\\node.exe" "C:\\Users\\Alice\\My App\\hypernotify\\helper\\daemon.js" --config "C:\\Users\\Alice\\AppData\\Roaming\\hypernotify-helper\\config.json"'
   )
 
   for (const options of [
@@ -406,7 +406,7 @@ test('helper-windows: registry runner normalizes exit codes and rejects spawn er
 })
 
 test('helper-windows: install writes 0600 config, creates storage, registers Run startup, starts daemon and records PID', async function (t) {
-  const dir = await makeTempDir('hypernotification-win-install-')
+  const dir = await makeTempDir('hypernotify-win-install-')
   const paths = makeTempPaths(dir)
   const runner = fakeRunner()
   const spawner = fakeSpawn(4242)
@@ -417,7 +417,7 @@ test('helper-windows: install writes 0600 config, creates storage, registers Run
       types: ['message', 'build.finished', 'message'],
       appStorage: path.join(dir, 'app-receiver')
     }, {
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: runner.run,
@@ -488,7 +488,7 @@ test('helper-windows: install writes 0600 config, creates storage, registers Run
 })
 
 test('helper-windows: install validates input and Windows storage conflicts before touching files or commands', async function (t) {
-  const dir = await makeTempDir('hypernotification-win-invalid-')
+  const dir = await makeTempDir('hypernotify-win-invalid-')
   const paths = makeTempPaths(dir)
 
   try {
@@ -506,7 +506,7 @@ test('helper-windows: install validates input and Windows storage conflicts befo
       const runner = fakeRunner()
       const spawner = fakeSpawn()
       t.is(await expectCode(installHelper(input, {
-        env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+        env: { HYPERNOTIFY_HELPER_HOME: dir },
         paths,
         pathApi: path,
         runCommand: runner.run,
@@ -525,7 +525,7 @@ test('helper-windows: install validates input and Windows storage conflicts befo
 })
 
 test('helper-windows: reinstall stops the old daemon, updates config and startup entry, and starts a new daemon', async function (t) {
-  const dir = await makeTempDir('hypernotification-win-reinstall-')
+  const dir = await makeTempDir('hypernotify-win-reinstall-')
   const paths = makeTempPaths(dir)
   let installed = false
   const runner = fakeRunner((command, args) => {
@@ -544,7 +544,7 @@ test('helper-windows: reinstall stops the old daemon, updates config and startup
   let running = { 4242: true }
 
   const options = {
-    env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+    env: { HYPERNOTIFY_HELPER_HOME: dir },
     paths,
     pathApi: path,
     runCommand: runner.run,
@@ -589,7 +589,7 @@ test('helper-windows: reinstall stops the old daemon, updates config and startup
 })
 
 test('helper-windows: registry and daemon start failures report SERVICE_COMMAND_FAILED', async function (t) {
-  const dir = await makeTempDir('hypernotification-win-fail-')
+  const dir = await makeTempDir('hypernotify-win-fail-')
   const paths = makeTempPaths(dir)
 
   try {
@@ -600,7 +600,7 @@ test('helper-windows: registry and daemon start failures report SERVICE_COMMAND_
     })
     const spawner = fakeSpawn()
     t.is(await expectCode(installHelper({ key: KEY }, {
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: addFail.run,
@@ -616,7 +616,7 @@ test('helper-windows: registry and daemon start failures report SERVICE_COMMAND_
       return child
     }
     t.is(await expectCode(installHelper({ key: KEY }, {
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: runner.run,
@@ -628,13 +628,13 @@ test('helper-windows: registry and daemon start failures report SERVICE_COMMAND_
 })
 
 test('helper-windows: status reports not-installed, active and inactive without printing the full key', async function (t) {
-  const dir = await makeTempDir('hypernotification-win-status-')
+  const dir = await makeTempDir('hypernotify-win-status-')
   const paths = makeTempPaths(dir)
 
   try {
     const missing = fakeRunner()
     const before = await getHelperStatus({
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: missing.run,
@@ -649,7 +649,7 @@ test('helper-windows: status reports not-installed, active and inactive without 
     }])
 
     await installHelper({ key: KEY, types: ['message'] }, {
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: fakeRunner().run,
@@ -669,7 +669,7 @@ test('helper-windows: status reports not-installed, active and inactive without 
     })
 
     const active = await getHelperStatus({
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: installedRunner.run,
@@ -685,7 +685,7 @@ test('helper-windows: status reports not-installed, active and inactive without 
     t.is(JSON.stringify(active).includes(KEY), false, 'status object does not expose the full key')
 
     const inactive = await getHelperStatus({
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: installedRunner.run,
@@ -696,7 +696,7 @@ test('helper-windows: status reports not-installed, active and inactive without 
 
     await fs.writeFile(paths.pidPath, 'not-a-pid')
     const stale = await getHelperStatus({
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: installedRunner.run,
@@ -706,7 +706,7 @@ test('helper-windows: status reports not-installed, active and inactive without 
 
     const broken = fakeRunner(() => { throw new Error('reg unavailable') })
     const brokenStatus = await getHelperStatus({
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: broken.run,
@@ -719,12 +719,12 @@ test('helper-windows: status reports not-installed, active and inactive without 
 })
 
 test('helper-windows: stop is idempotent, terminates a running daemon, and preserves startup, config and storage', async function (t) {
-  const dir = await makeTempDir('hypernotification-win-stop-')
+  const dir = await makeTempDir('hypernotify-win-stop-')
   const paths = makeTempPaths(dir)
 
   try {
     await installHelper({ key: KEY }, {
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: fakeRunner().run,
@@ -735,7 +735,7 @@ test('helper-windows: stop is idempotent, terminates a running daemon, and prese
 
     const notInstalledRunner = fakeRunner()
     const notInstalled = await stopHelper({
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: notInstalledRunner.run,
@@ -752,7 +752,7 @@ test('helper-windows: stop is idempotent, terminates a running daemon, and prese
       return { code: 0, stdout: '', stderr: '' }
     })
     const first = await stopHelper({
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: installedRunner.run,
@@ -772,7 +772,7 @@ test('helper-windows: stop is idempotent, terminates a running daemon, and prese
     await fs.writeFile(paths.pidPath, '9999')
     installedRunner.calls.length = 0
     const second = await stopHelper({
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: installedRunner.run,
@@ -787,7 +787,7 @@ test('helper-windows: stop is idempotent, terminates a running daemon, and prese
 })
 
 test('helper-windows: uninstall removes startup and config, preserves storage, purges only on request and is idempotent', async function (t) {
-  const dir = await makeTempDir('hypernotification-win-uninstall-')
+  const dir = await makeTempDir('hypernotify-win-uninstall-')
   const paths = makeTempPaths(dir)
   let installed = false
 
@@ -815,7 +815,7 @@ test('helper-windows: uninstall removes startup and config, preserves storage, p
   try {
     const runner = makeRegistryRunner()
     await installHelper({ key: KEY }, {
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: runner.run,
@@ -826,7 +826,7 @@ test('helper-windows: uninstall removes startup and config, preserves storage, p
     runner.calls.length = 0
 
     const first = await uninstallHelper({
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: runner.run,
@@ -849,7 +849,7 @@ test('helper-windows: uninstall removes startup and config, preserves storage, p
 
     runner.calls.length = 0
     const second = await uninstallHelper({
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: runner.run,
@@ -863,7 +863,7 @@ test('helper-windows: uninstall removes startup and config, preserves storage, p
 
     installed = false
     await installHelper({ key: KEY }, {
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: runner.run,
@@ -874,7 +874,7 @@ test('helper-windows: uninstall removes startup and config, preserves storage, p
     runner.calls.length = 0
 
     const purged = await uninstallHelper({
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: runner.run,
@@ -890,7 +890,7 @@ test('helper-windows: uninstall removes startup and config, preserves storage, p
     const deleteFailRunner = makeRegistryRunner({ failDelete: true })
     installed = true
     t.is(await expectCode(uninstallHelper({
-      env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+      env: { HYPERNOTIFY_HELPER_HOME: dir },
       paths,
       pathApi: path,
       runCommand: deleteFailRunner.run,
@@ -902,7 +902,7 @@ test('helper-windows: uninstall removes startup and config, preserves storage, p
 })
 
 test('helper-windows: CLI install/status/uninstall output avoids the full key and shows native startup entry', async function (t) {
-  const dir = await makeTempDir('hypernotification-win-cli-')
+  const dir = await makeTempDir('hypernotify-win-cli-')
   const paths = makeTempPaths(dir)
   let installed = false
   let spawned = 0
@@ -939,7 +939,7 @@ test('helper-windows: CLI install/status/uninstall output avoids the full key an
   const err = []
   const options = {
     platform: 'win32',
-    env: { HYPERNOTIFICATION_HELPER_HOME: dir },
+    env: { HYPERNOTIFY_HELPER_HOME: dir },
     paths,
     pathApi: path,
     runCommand: runner.run,
@@ -955,7 +955,7 @@ test('helper-windows: CLI install/status/uninstall output avoids the full key an
     t.is(install.startupPath, STARTUP_PATH)
     t.is(spawned, 1)
     let text = out.join('\n')
-    t.ok(text.includes('Installed hypernotification helper.'))
+    t.ok(text.includes('Installed hypernotify helper.'))
     t.ok(text.includes(paths.configPath))
     t.ok(text.includes('startup: ' + STARTUP_PATH))
     t.is(text.includes(KEY), false)
@@ -977,7 +977,7 @@ test('helper-windows: CLI install/status/uninstall output avoids the full key an
     const uninstall = await runCli(['uninstall'], options)
     t.is(uninstall.removedStartup, true)
     text = out.join('\n')
-    t.ok(text.includes('Uninstalled hypernotification helper.'))
+    t.ok(text.includes('Uninstalled hypernotify helper.'))
     t.ok(text.includes('(preserved)'))
     t.is(text.includes(KEY), false)
     t.is(await exists(paths.configPath), false)

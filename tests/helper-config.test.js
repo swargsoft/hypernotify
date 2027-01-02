@@ -90,12 +90,12 @@ test('helper-config: rejects bad shapes, keys, types, paths and unknown fields',
 
 test('helper-config: rejects equal or nested helper/app storage paths in both directions', function (t) {
   const conflicts = [
-    ['/tmp/hypernotification/shared', '/tmp/hypernotification/shared'],
-    ['/tmp/hypernotification/helper', '/tmp/hypernotification/helper'],
-    ['/tmp/hypernotification/helper', '/tmp/hypernotification/helper/nested'],
-    ['/tmp/hypernotification/helper/nested', '/tmp/hypernotification/helper'],
-    ['/tmp/hypernotification/helper/../shared', '/tmp/hypernotification/shared'],
-    ['/tmp/hypernotification/helper/', '/tmp/hypernotification/helper']
+    ['/tmp/hypernotify/shared', '/tmp/hypernotify/shared'],
+    ['/tmp/hypernotify/helper', '/tmp/hypernotify/helper'],
+    ['/tmp/hypernotify/helper', '/tmp/hypernotify/helper/nested'],
+    ['/tmp/hypernotify/helper/nested', '/tmp/hypernotify/helper'],
+    ['/tmp/hypernotify/helper/../shared', '/tmp/hypernotify/shared'],
+    ['/tmp/hypernotify/helper/', '/tmp/hypernotify/helper']
   ]
 
   for (const [storage, appStorage] of conflicts) {
@@ -114,29 +114,29 @@ test('helper-config: accepts distinct storage paths and resolves normalized path
   const normalized = validateHelperConfig({
     v: 1,
     key: KEY,
-    storage: '/tmp/hypernotification/helper/../helper',
-    appStorage: '/tmp/hypernotification/app/../app'
+    storage: '/tmp/hypernotify/helper/../helper',
+    appStorage: '/tmp/hypernotify/app/../app'
   }, POSIX)
 
-  t.is(normalized.storage, '/tmp/hypernotification/helper')
-  t.is(normalized.appStorage, '/tmp/hypernotification/app')
+  t.is(normalized.storage, '/tmp/hypernotify/helper')
+  t.is(normalized.appStorage, '/tmp/hypernotify/app')
 
-  const distinct = assertDistinctStorage('/tmp/hypernotification/helper', '/tmp/hypernotification/app', POSIX)
+  const distinct = assertDistinctStorage('/tmp/hypernotify/helper', '/tmp/hypernotify/app', POSIX)
   t.alike(distinct, {
-    storage: '/tmp/hypernotification/helper',
-    appStorage: '/tmp/hypernotification/app'
+    storage: '/tmp/hypernotify/helper',
+    appStorage: '/tmp/hypernotify/app'
   })
 
-  t.is(assertDistinctStorage('/tmp/hypernotification/helper', undefined, POSIX).appStorage, undefined)
-  t.is(assertDistinctStorage('/tmp/hypernotification/helper', '/tmp/hypernotification/helper2', POSIX).storage, '/tmp/hypernotification/helper')
+  t.is(assertDistinctStorage('/tmp/hypernotify/helper', undefined, POSIX).appStorage, undefined)
+  t.is(assertDistinctStorage('/tmp/hypernotify/helper', '/tmp/hypernotify/helper2', POSIX).storage, '/tmp/hypernotify/helper')
   t.is(
-    assertDistinctStorage('/tmp/hypernotification/same-prefix-helper', '/tmp/hypernotification/same-prefix', POSIX).storage,
-    '/tmp/hypernotification/same-prefix-helper'
+    assertDistinctStorage('/tmp/hypernotify/same-prefix-helper', '/tmp/hypernotify/same-prefix', POSIX).storage,
+    '/tmp/hypernotify/same-prefix-helper'
   )
 })
 
 test('helper-config: loadHelperConfig reads a file and reports missing or bad JSON safely', async function (t) {
-  const dir = await makeTempDir('hypernotification-helper-config-')
+  const dir = await makeTempDir('hypernotify-helper-config-')
   try {
     const file = path.join(dir, 'config.json')
     await fs.writeFile(file, JSON.stringify({ v: 1, key: KEY, storage: path.join(dir, 'helper') }))
